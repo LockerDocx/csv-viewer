@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NostalgiaXML OS — Terminal CRT de Análisis XML</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --amber: #f5a623;
+      --amber-bright: #ffc457;
+      --amber-dim: #9c6812;
+      --cyan: #38d9a9;
+      --cyan-mid: #22b8cf;
+      --coral: #ff6b6b;
+      --green-phosphor: #51cf66;
+      --violet: #9775fa;
+      --steel-blue: #4dabf7;
+      --crt-bg: #0d1520;
+      --crt-panel: #131e2c;
+      --crt-panel-deep: #091019;
+      --crt-text: #e2e8f0;
+      --crt-muted: #8b9bb4;
+      --bezel-light: #e5dfd3;
+      --bezel-mid: #d3cbbd;
+      --bezel-dark: #afa595;
+      --bezel-shadow: #6e6659;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input, select, textarea, .selectable-text {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #2b231d;
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--crt-text);
+      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .font-pixel {
+      font-family: 'Silkscreen', monospace;
+    }
+
+    .font-mono-retro {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* =========================================================================
+       ESCENA DE HABITACIÓN VINTAGE Y SOMBRAS DE PERSIANA VENECIANA
+       ========================================================================= */
+    #room-backdrop {
+      position: fixed;
+      inset: -40px;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 72% 28%, rgba(255, 226, 184, 0.34) 0%, rgba(189, 146, 104, 0.18) 38%, rgba(36, 28, 22, 0.92) 92%),
+        linear-gradient(125deg, #6e5846 0%, #4b3b2f 45%, #241c16 100%);
+      transition: transform 0.18s ease-out;
+      pointer-events: none;
+    }
+
+    #venetian-blinds-shadow {
+      position: fixed;
+      inset: -60px;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        -18deg,
+        rgba(18, 13, 9, 0.42) 0px,
+        rgba(18, 13, 9, 0.42) 16px,
+        rgba(255, 232, 198, 0.08) 16px,
+        rgba(255, 232, 198, 0.08) 34px
+      );
+      mask-image: radial-gradient(ellipse at 78% 22%, rgba(0,0,0,0.95) 10%, rgba(0,0,0,0.15) 75%);
+      -webkit-mask-image: radial-gradient(ellipse at 78% 22%, rgba(0,0,0,0.95) 10%, rgba(0,0,0,0.15) 75%);
+    }
+
+    #desk-surface {
+      position: fixed;
+      left: -5%;
+      right: -5%;
+      bottom: -30px;
+      height: 155px;
+      z-index: 2;
+      background: linear-gradient(to bottom, #543927 0%, #3a2619 45%, #1f140d 100%);
+      border-top: 3px solid #6d4c35;
+      box-shadow: 0 -18px 45px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+
+    #vintage-pc-tower {
+      position: fixed;
+      right: -35px;
+      bottom: 85px;
+      width: 240px;
+      height: 290px;
+      z-index: 3;
+      background: linear-gradient(160deg, var(--bezel-light) 0%, var(--bezel-mid) 65%, var(--bezel-dark) 100%);
+      border: 3px solid #595247;
+      border-radius: 6px;
+      box-shadow:
+        inset 3px 3px 0 rgba(255,255,255,0.6),
+        -18px 18px 40px rgba(0,0,0,0.65);
+      padding: 18px;
+      display: none;
+      pointer-events: none;
+    }
+    @media (min-width: 1380px) {
+      #vintage-pc-tower { display: block; }
+    }
+
+    /* =========================================================================
+       CONTENEDOR 3D DEL MONITOR CRT BEIGE
+       ========================================================================= */
+    #crt-perspective-stage {
+      perspective: 1800px;
+      width: 100%;
+      max-width: 1340px;
+      padding: 14px 12px 26px 12px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #crt-hardware-unit {
+      width: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .crt-casing {
+      width: 100%;
+      background: linear-gradient(155deg, #ebe5d8 0%, #d8d0c1 52%, #bfb5a4 100%);
+      border: 3px solid #4a4339;
+      border-radius: 18px 18px 14px 14px;
+      padding: 18px 20px 14px 20px;
+      box-shadow:
+        inset 3px 3px 0px rgba(255, 255, 255, 0.78),
+        inset -5px -6px 12px rgba(72, 64, 52, 0.45),
+        0 28px 65px rgba(0, 0, 0, 0.85),
+        0 6px 18px rgba(0, 0, 0, 0.6);
+      position: relative;
+    }
+
+    @media (min-width: 768px) {
+      .crt-casing {
+        padding: 24px 30px 16px 30px;
+        border-radius: 24px 24px 16px 16px;
+      }
+    }
+
+    .crt-inner-bezel {
+      background: linear-gradient(145deg, #9c9283 0%, #cfc6b6 50%, #e6dfd1 100%);
+      padding: 10px;
+      border-radius: 16px;
+      border: 2px solid #6e6659;
+      box-shadow:
+        inset 5px 5px 12px rgba(34, 30, 24, 0.65),
+        inset -3px -3px 8px rgba(255, 255, 255, 0.55);
+    }
+
+    @media (min-width: 768px) {
+      .crt-inner-bezel {
+        padding: 14px;
+        border-radius: 20px;
+      }
+    }
+
+    /* Cristal oscuro del tubo CRT con trama VGA sutil en azul petróleo profundo */
+    .crt-glass-screen {
+      position: relative;
+      background-color: var(--crt-bg);
+      background-image:
+        radial-gradient(rgba(77, 171, 247, 0.08) 1px, transparent 0),
+        radial-gradient(circle at 50% 45%, #131e2c 0%, #0d1520 75%, #070c14 100%);
+      background-size: 16px 16px, 100% 100%;
+      border-radius: 14px / 18px;
+      overflow: hidden;
+      min-height: 76vh;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      border: 3px solid #06090f;
+      box-shadow:
+        inset 0 0 46px rgba(0, 0, 0, 0.95),
+        inset 0 0 18px rgba(56, 217, 169, 0.08);
+    }
+
+    .crt-window-reflection {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background:
+        radial-gradient(ellipse at 86% 24%, rgba(255, 242, 220, 0.075) 0%, rgba(255, 242, 220, 0.015) 32%, transparent 62%),
+        linear-gradient(115deg, rgba(255,255,255,0.03) 0%, transparent 35%, transparent 72%, rgba(255,235,200,0.045) 100%);
+      box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.72);
+    }
+
+    .crt-scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 46;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.22) 2px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      opacity: 0.75;
+      transition: opacity 0.25s ease;
+    }
+
+    body.scanlines-off .crt-scanlines {
+      opacity: 0;
+    }
+
+    /* =========================================================================
+       ANIMACIONES REALISTAS DE TUBO CRT (DEGAUSS, CALENTAMIENTO, COLAPSO)
+       ========================================================================= */
+    @keyframes crtDegaussWave {
+      0%   { transform: scale(1) skewX(0deg); filter: hue-rotate(0deg) brightness(1); }
+      15%  { transform: scale(1.018, 0.985) skewX(2.2deg); filter: hue-rotate(48deg) brightness(1.45); }
+      35%  { transform: scale(0.988, 1.015) skewX(-1.8deg); filter: hue-rotate(-38deg) brightness(1.25); }
+      55%  { transform: scale(1.008, 0.994) skewX(0.9deg); filter: hue-rotate(20deg) brightness(1.12); }
+      75%  { transform: scale(0.997, 1.003) skewX(-0.4deg); filter: hue-rotate(-8deg) brightness(1.04); }
+      100% { transform: scale(1) skewX(0deg); filter: hue-rotate(0deg) brightness(1); }
+    }
+
+    @keyframes crtWarmUp {
+      0% {
+        transform: scaleX(0.01) scaleY(0.004);
+        opacity: 0.2;
+        filter: brightness(5) contrast(1.8);
+      }
+      35% {
+        transform: scaleX(1) scaleY(0.006);
+        opacity: 1;
+        filter: brightness(3.5) contrast(1.4);
+      }
+      100% {
+        transform: scaleX(1) scaleY(1);
+        opacity: 1;
+        filter: brightness(1) contrast(1);
+      }
+    }
+
+    @keyframes crtCollapseOff {
+      0% {
+        transform: scaleX(1) scaleY(1);
+        opacity: 1;
+        filter: brightness(1);
+      }
+      42% {
+        transform: scaleX(1.02) scaleY(0.005);
+        opacity: 1;
+        filter: brightness(4.5);
+      }
+      78% {
+        transform: scaleX(0.012) scaleY(0.005);
+        opacity: 0.95;
+        filter: brightness(6);
+      }
+      100% {
+        transform: scaleX(0) scaleY(0);
+        opacity: 0;
+        filter: brightness(0);
+      }
+    }
+
+    .crt-tube-stage {
+      position: relative;
+      z-index: 20;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform-origin: center center;
+    }
+
+    .crt-tube-stage.anim-warmup {
+      animation: crtWarmUp 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .crt-tube-stage.anim-degauss {
+      animation: crtDegaussWave 0.72s ease-out;
+    }
+
+    .crt-tube-stage.anim-collapse {
+      animation: crtCollapseOff 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      pointer-events: none;
+    }
+
+    body.crt-powered-off .crt-tube-stage {
+      opacity: 0;
+      transform: scale(0);
+      pointer-events: none;
+    }
+
+    /* Punto residual de fósforo al apagar */
+    #crt-phosphor-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      margin-left: -6px;
+      margin-top: -6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #38d9a9 45%, transparent 75%);
+      box-shadow: 0 0 22px 6px rgba(56, 217, 169, 0.85);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.95s ease-out, transform 0.95s ease-out;
+    }
+
+    #crt-phosphor-dot.is-fading {
+      opacity: 1;
+      transform: scale(1.4);
+    }
+
+    /* Overlay de Pantalla BIOS POST & Arranque NostalgiaOS 95 */
+    #bios-boot-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background-color: #070b12;
+      color: #cbd5e1;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+    }
+
+    #bios-boot-screen.hidden {
+      display: none;
+    }
+
+    /* Panel inferior del monitor físico */
+    .crt-bottom-chin {
+      margin-top: 12px;
+      padding: 4px 10px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #544d42;
+      font-size: 11px;
+    }
+
+    .crt-badge-plate {
+      background: #c7beae;
+      border: 1px solid #8a8070;
+      box-shadow: inset 1px 1px 0 rgba(255,255,255,0.6);
+      padding: 2px 10px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: #3d372e;
+      border-radius: 2px;
+    }
+
+    .crt-power-btn {
+      width: 30px;
+      height: 17px;
+      background: linear-gradient(to bottom, #e8e1d3, #bfb6a6);
+      border: 1.5px solid #5c5448;
+      border-radius: 2px;
+      box-shadow: 0 2px 0 #5c5448, inset 1px 1px 0 #fff;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    .crt-power-btn:active {
+      transform: translateY(1.5px);
+      box-shadow: 0 0.5px 0 #5c5448;
+    }
+
+    .crt-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #51cf66;
+      border: 1px solid #2b2722;
+      box-shadow: 0 0 9px #51cf66, inset 1px 1px 2px rgba(255,255,255,0.8);
+      transition: all 0.25s ease;
+    }
+
+    body.crt-powered-off .crt-led {
+      background-color: #3b3731;
+      box-shadow: none;
+    }
+
+    .crt-pedestal {
+      width: 38%;
+      max-width: 340px;
+      min-width: 190px;
+      height: 28px;
+      background: linear-gradient(to bottom, #9c9282 0%, #cfc6b6 45%, #b5ab9a 100%);
+      border-left: 3px solid #4a4339;
+      border-right: 3px solid #4a4339;
+      clip-path: polygon(8% 0%, 92% 0%, 100% 100%, 0% 100%);
+    }
+
+    .crt-pedestal-base {
+      width: 52%;
+      max-width: 460px;
+      min-width: 250px;
+      height: 14px;
+      background: linear-gradient(to bottom, #dfd8c8, #b0a695);
+      border: 2.5px solid #4a4339;
+      border-radius: 4px 4px 2px 2px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.75);
+    }
+
+    /* =========================================================================
+       SISTEMA OPERATIVO VGA COLORIDO EQUILIBRADO (DENTRO DEL CRT)
+       ========================================================================= */
+    .os-desktop-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 12px;
+      padding: 14px 16px 10px 14px;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    @media (max-width: 768px) {
+      .os-desktop-area {
+        grid-template-columns: 1fr;
+        padding: 10px;
+      }
+    }
+
+    .desktop-icons-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      padding-top: 4px;
+    }
+
+    @media (max-width: 768px) {
+      .desktop-icons-col {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+    }
+
+    .desktop-icon-btn {
+      width: 88px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      text-align: center;
+    }
+
+    .desktop-icon-btn:hover {
+      background: rgba(77, 171, 247, 0.14);
+      border-color: rgba(77, 171, 247, 0.5);
+    }
+
+    .desktop-icon-btn.is-selected {
+      background: rgba(245, 166, 35, 0.16);
+      border-color: var(--amber);
+    }
+
+    .desktop-icon-label {
+      font-size: 11px;
+      line-height: 1.15;
+      font-weight: 500;
+      color: #e2e8f0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .amber-window {
+      background: var(--crt-panel);
+      border: 1.5px solid var(--amber);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .amber-window-stack::before {
+      content: attr(data-back-title);
+      position: absolute;
+      top: -22px;
+      left: -14px;
+      right: 18px;
+      height: 22px;
+      background: #0f1926;
+      border: 1.5px solid var(--steel-blue);
+      border-bottom: none;
+      color: var(--steel-blue);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 10px;
+      z-index: -1;
+      display: none;
+    }
+    @media (min-width: 1024px) {
+      .amber-window-stack {
+        margin-top: 18px;
+        margin-left: 12px;
+      }
+      .amber-window-stack::before {
+        display: block;
+      }
+    }
+
+    .amber-titlebar {
+      background: linear-gradient(90deg, var(--amber) 0%, #e09119 100%);
+      color: #0b111a;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+    }
+
+    .amber-win-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .amber-win-btn {
+      width: 17px;
+      height: 17px;
+      border: 1.5px solid #0b111a;
+      background: var(--amber-bright);
+      color: #0b111a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .amber-win-btn:hover {
+      background: #0b111a;
+      color: var(--amber-bright);
+    }
+
+    .amber-breadcrumb {
+      padding: 5px 12px;
+      border-bottom: 1px solid rgba(77, 171, 247, 0.3);
+      font-size: 11px;
+      color: var(--crt-text);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #0f1824;
+    }
+
+    /* Botones y controles VGA coloridos */
+    .crt-btn {
+      background: rgba(13, 21, 32, 0.75);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 217, 169, 0.55);
+      padding: 5px 10px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .crt-btn:hover {
+      background: rgba(56, 217, 169, 0.16);
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(56, 217, 169, 0.22);
+    }
+
+    .crt-btn.is-active {
+      background: var(--cyan);
+      color: #091019;
+      border-color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .crt-btn-amber {
+      color: var(--amber);
+      border-color: rgba(245, 166, 35, 0.65);
+    }
+    .crt-btn-amber:hover {
+      background: rgba(245, 166, 35, 0.16);
+      border-color: var(--amber);
+    }
+    .crt-btn-amber.is-active {
+      background: var(--amber);
+      color: #091019;
+      border-color: var(--amber);
+    }
+
+    .crt-btn-danger {
+      border-color: rgba(255, 107, 107, 0.65);
+      color: var(--coral);
+    }
+    .crt-btn-danger:hover {
+      background: rgba(255, 107, 107, 0.18);
+      border-color: var(--coral);
+    }
+    .crt-btn-danger.is-active {
+      background: var(--coral);
+      color: #091019;
+      border-color: var(--coral);
+    }
+
+    .crt-input {
+      background: var(--crt-panel-deep);
+      color: #f1f5f9;
+      border: 1px solid rgba(77, 171, 247, 0.45);
+      padding: 5px 8px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      outline: none;
+    }
+
+    .crt-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px var(--cyan);
+    }
+
+    .crt-input option {
+      background: #0d1520;
+      color: #e2e8f0;
+    }
+
+    .os-taskbar {
+      background: #091019;
+      border-top: 1.5px solid rgba(77, 171, 247, 0.45);
+      padding: 5px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--crt-text);
+    }
+
+    .taskbar-tab {
+      border: 1px solid rgba(77, 171, 247, 0.45);
+      padding: 2px 10px;
+      font-size: 11px;
+      color: var(--steel-blue);
+      background: rgba(19, 30, 44, 0.7);
+      cursor: pointer;
+    }
+
+    .taskbar-tab.is-active {
+      background: var(--amber);
+      color: #091019;
+      border-color: var(--amber);
+      font-weight: 700;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #091019;
+      border-left: 1px solid rgba(77, 171, 247, 0.25);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b4361;
+      border: 1px solid #0d1520;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--cyan-mid);
+    }
+
+    .drop-zone-active {
+      background: rgba(56, 217, 169, 0.16) !important;
+      border-style: dashed !important;
+      border-color: var(--cyan) !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fondo de habitación cálida con luz de ventana y sombras de persiana veneciana -->
+  <div id="room-backdrop"></div>
+  <div id="venetian-blinds-shadow"></div>
+  <div id="desk-surface"></div>
+
+  <!-- Torre PC vintage lateral derecha (decorativa de ambiente) -->
+  <div id="vintage-pc-tower" aria-hidden="true">
+    <div class="w-full h-3 bg-[#9c9283] mb-3 rounded-sm"></div>
+    <div class="w-full h-3 bg-[#9c9283] mb-6 rounded-sm"></div>
+    <div class="border-2 border-[#7d7466] p-2 bg-[#c7beae] mb-4">
+      <div class="h-2 bg-[#3d372e] w-3/4 mx-auto mb-1"></div>
+      <div class="flex justify-end"><span class="w-3 h-2 bg-[#8a8070] inline-block"></span></div>
+    </div>
+    <div class="flex items-center justify-between mt-16 px-1">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]"></span>
+      <div class="space-y-1.5 w-2/3">
+        <div class="h-1.5 bg-[#7d7466]"></div>
+        <div class="h-1.5 bg-[#7d7466]"></div>
+        <div class="h-1.5 bg-[#7d7466]"></div>
+        <div class="h-1.5 bg-[#7d7466]"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escenario Principal 3D con el Monitor CRT Vintage -->
+  <div id="crt-perspective-stage">
+    <div id="crt-hardware-unit">
+
+      <!-- Carcasa Física del Monitor CRT -->
+      <div class="crt-casing">
+        <div class="crt-inner-bezel">
+          <div class="crt-glass-screen">
+
+            <!-- Capas ópticas del tubo CRT -->
+            <div class="crt-window-reflection"></div>
+            <div class="crt-scanlines"></div>
+            <div id="crt-phosphor-dot"></div>
+
+            <!-- Etapa principal del tubo CRT (sujeta a calentamiento, degauss y colapso) -->
+            <div id="crt-tube-stage" class="crt-tube-stage">
+
+              <!-- Pantalla de Arranque Realista BIOS POST + NostalgiaOS 95 -->
+              <div id="bios-boot-screen">
+                <div class="space-y-3">
+                  <!-- Cabecera Award Modular BIOS + Logo Energy Star SVG -->
+                  <div class="flex items-start justify-between gap-4 border-b border-slate-700/80 pb-2.5">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2">
+                        <span class="inline-block w-3 h-3 bg-[#4dabf7]"></span>
+                        <span class="font-bold text-[#f5a623]">Award Modular BIOS v4.51PG, An Energy Star Ally</span>
+                      </div>
+                      <div class="text-[11px] text-slate-400">Copyright (C) 1984-1996, Award Software, Inc.</div>
+                      <div class="text-[11px] text-[#38d9a9]">NOSTALGIA-XML WORKBENCH BIOS REV 2.60</div>
+                    </div>
+
+                    <!-- Logo clásico Energy Star en SVG vectorial -->
+                    <svg width="86" height="54" viewBox="0 0 110 68" fill="none" aria-label="Energy Star Logo">
+                      <rect x="1" y="1" width="108" height="66" rx="4" stroke="#4dabf7" stroke-width="1.5" fill="#0b1524"/>
+                      <path d="M18 46 C26 20, 62 12, 92 22 C68 24, 42 32, 28 52 Z" fill="#51cf66" opacity="0.85"/>
+                      <polygon points="74,10 77,18 86,18 79,23 81,31 74,26 67,31 69,23 62,18 71,18" fill="#f5a623"/>
+                      <text x="14" y="60" fill="#e2e8f0" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700">energy</text>
+                      <text x="64" y="60" fill="#38d9a9" font-family="IBM Plex Mono, monospace" font-size="9">STAR</text>
+                    </svg>
+                  </div>
+
+                  <!-- Información de CPU y Conteo de Memoria RAM -->
+                  <div class="space-y-1 text-xs">
+                    <div>Main Processor : <span class="text-white font-semibold">Intel Pentium(R) 133MHz</span></div>
+                    <div class="flex items-center gap-2">
+                      <span>Memory Testing :</span>
+                      <span id="bios-ram-counter" class="text-[#51cf66] font-bold">640K Base</span>
+                      <span id="bios-ram-status" class="text-[#38d9a9]"></span>
+                    </div>
+                  </div>
+
+                  <!-- Detección Secuencial de Unidades IDE -->
+                  <div id="bios-ide-list" class="pt-2 space-y-1 text-xs text-slate-300">
+                    <!-- Rellenado dinámicamente durante el POST -->
+                  </div>
+
+                  <!-- Resumen PCI / Plug & Play -->
+                  <div id="bios-pci-summary" class="hidden pt-2 border-t border-slate-800 text-[11px] text-[#9775fa]">
+                    <div>Plug and Play BIOS Extension v1.0A — PCI IRQ Routing Table Initialized</div>
+                    <div class="text-slate-400 mt-0.5">VGA Display Adapter: S3 Trio64V+ (2MB VRAM) | XML DOM Co-Processor: Ready</div>
+                  </div>
+                </div>
+
+                <!-- Fase 2 del Boot: Barra de carga segmentada de NostalgiaOS 95 / XML-Workbench -->
+                <div id="os-boot-loader" class="hidden border border-[#4dabf7]/60 bg-[#0d1520] p-3.5 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-pixel text-sm text-[#f5a623]">NostalgiaOS 95 / XML-Workbench</span>
+                    <span id="os-boot-pct" class="text-xs font-bold text-[#38d9a9]">0%</span>
+                  </div>
+                  <div id="os-boot-segments" class="grid grid-cols-16 gap-1 h-4 bg-[#070b12] p-1 border border-slate-700" style="grid-template-columns: repeat(16, minmax(0, 1fr));">
+                    <!-- 16 segmentos VGA -->
+                  </div>
+                  <div id="os-boot-step-text" class="text-[11px] text-slate-400">Iniciando núcleo del sistema...</div>
+                </div>
+
+                <!-- Pie del BIOS con botón discreto para saltar el arranque -->
+                <div class="flex items-center justify-between border-t border-slate-800 pt-2 text-[11px] text-slate-400">
+                  <span>Press <strong class="text-white">DEL</strong> to enter SETUP, <strong class="text-white">ESC</strong> to skip memory test</span>
+                  <button onclick="skipBootSequence()" class="crt-btn crt-btn-amber py-0.5 px-2.5 text-[10px]">
+                    SALTAR POST [ESC]
+                  </button>
+                </div>
+              </div>
+
+              <!-- Contenido Interactivo del Sistema Operativo en Pantalla -->
+              <div id="crt-screen-content" class="flex-1 flex flex-col overflow-hidden">
+
+                <!-- Área Principal de Escritorio + Ventana Activa -->
+                <div class="os-desktop-area" id="os-desktop-scroll">
+
+                  <!-- Columna Izquierda: Iconos Pixel-Art SVG Multicolor -->
+                  <aside class="desktop-icons-col" aria-label="Accesos directos del escritorio">
+
+                    <button onclick="switchView('RESUMEN')" id="icon-RESUMEN" class="desktop-icon-btn is-selected">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <path d="M1 3h5l2 2h9v9H1V3z" fill="#f5a623" fill-opacity="0.22" stroke="#f5a623" stroke-width="1.3"/>
+                        <line x1="1" y1="6.5" x2="17" y2="6.5" stroke="#ffc457" stroke-width="1.2"/>
+                      </svg>
+                      <span class="desktop-icon-label">Incidencias</span>
+                    </button>
+
+                    <button onclick="switchView('ESTADISTICAS')" id="icon-ESTADISTICAS" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <path d="M3 1h8l4 4v10H3V1z" fill="#38d9a9" fill-opacity="0.16" stroke="#38d9a9" stroke-width="1.3"/>
+                        <path d="M11 1v4h4" stroke="#38d9a9" stroke-width="1.3"/>
+                        <rect x="5.5" y="9" width="2" height="4" fill="#4dabf7"/>
+                        <rect x="8.5" y="7" width="2" height="6" fill="#f5a623"/>
+                        <rect x="11.5" y="5.5" width="2" height="7.5" fill="#51cf66"/>
+                      </svg>
+                      <span class="desktop-icon-label">Estadísticas</span>
+                    </button>
+
+                    <button onclick="switchView('ARBOL')" id="icon-ARBOL" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <rect x="2" y="4" width="14" height="10" fill="#9775fa" fill-opacity="0.18" stroke="#9775fa" stroke-width="1.3"/>
+                        <path d="M6 4V2h6v2" stroke="#9775fa" stroke-width="1.3"/>
+                        <line x1="2" y1="8.5" x2="16" y2="8.5" stroke="#9775fa" stroke-width="1.2"/>
+                        <rect x="8" y="7.5" width="2" height="2" fill="#f5a623"/>
+                      </svg>
+                      <span class="desktop-icon-label">Árbol XML</span>
+                    </button>
+
+                    <button onclick="switchView('REGISTROS')" id="icon-REGISTROS" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <rect x="3" y="1" width="12" height="14" fill="#51cf66" fill-opacity="0.16" stroke="#51cf66" stroke-width="1.3"/>
+                        <line x1="6" y1="1" x2="6" y2="15" stroke="#51cf66" stroke-width="1.2"/>
+                        <line x1="8.5" y1="4.5" x2="12.5" y2="4.5" stroke="#38d9a9" stroke-width="1.2"/>
+                        <line x1="8.5" y1="7.5" x2="12.5" y2="7.5" stroke="#f5a623" stroke-width="1.2"/>
+                        <line x1="8.5" y1="10.5" x2="12.5" y2="10.5" stroke="#4dabf7" stroke-width="1.2"/>
+                      </svg>
+                      <span class="desktop-icon-label">Registros</span>
+                    </button>
+
+                    <button onclick="triggerFileInput()" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <path d="M2 1h11l3 3v11H2V1z" fill="#4dabf7" fill-opacity="0.2" stroke="#4dabf7" stroke-width="1.3"/>
+                        <rect x="5" y="1" width="6" height="5" fill="#e2e8f0" fill-opacity="0.8"/>
+                        <rect x="5" y="9" width="8" height="6" stroke="#38d9a9" stroke-width="1.2"/>
+                      </svg>
+                      <span class="desktop-icon-label">Cargar XML</span>
+                    </button>
+
+                    <button onclick="runBootSequence(true)" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <rect x="2" y="2" width="14" height="10" fill="#ff6b6b" fill-opacity="0.16" stroke="#ff6b6b" stroke-width="1.3"/>
+                        <line x1="6" y1="14" x2="12" y2="14" stroke="#ff6b6b" stroke-width="1.4"/>
+                        <polyline points="5,7 7.5,5 10,9 13,6" stroke="#f5a623" stroke-width="1.2" fill="none"/>
+                      </svg>
+                      <span class="desktop-icon-label">Test BIOS</span>
+                    </button>
+
+                    <button onclick="openHelpModal()" class="desktop-icon-btn">
+                      <svg width="34" height="30" viewBox="0 0 18 16" fill="none">
+                        <rect x="2" y="3" width="14" height="10" fill="#f5a623" fill-opacity="0.15" stroke="#38d9a9" stroke-width="1.3"/>
+                        <path d="M2 3l7 6 7-6" stroke="#f5a623" stroke-width="1.3"/>
+                      </svg>
+                      <span class="desktop-icon-label">Despliegue</span>
+                    </button>
+
+                  </aside>
+
+                  <!-- Columna Derecha: Ventana Principal Estilo Sistema Operativo VGA -->
+                  <main class="amber-window amber-window-stack" data-back-title="Desktop / NostalgiaOS_95_Kernel">
+
+                    <div class="amber-titlebar">
+                      <span id="window-main-title">XML-Workbench_v2.6.exe</span>
+                      <div class="amber-win-controls">
+                        <button onclick="loadDemoXML()" class="amber-win-btn" title="Recargar dataset de demostración">R</button>
+                        <button onclick="resetAllFilters()" class="amber-win-btn" title="Restaurar filtros">X</button>
+                      </div>
+                    </div>
+
+                    <div class="amber-breadcrumb">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[#4dabf7]">Desktop</span>
+                        <span class="text-slate-500">/</span>
+                        <span class="text-[#38d9a9]">Incidencias</span>
+                        <span class="text-slate-500">/</span>
+                        <span id="breadcrumb-current" class="font-bold text-[#f5a623] underline">Resumen</span>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[#8b9bb4]">ARCHIVO:</span>
+                        <span id="doc-filename" class="font-bold text-[#4dabf7]">incidencies_demo.xml</span>
+                        <span class="text-slate-600">|</span>
+                        <span>VÁLIDAS: <strong id="top-valid-badge" class="text-[#51cf66]">0</strong> / <span id="top-orig-badge" class="text-slate-300">0</span></span>
+                      </div>
+                    </div>
+
+                    <div id="crt-status-banner" class="hidden px-3 py-1.5 bg-[#102438] border-b border-[#38d9a9] text-[11px] text-[#38d9a9] flex items-center justify-between">
+                      <span id="crt-status-text">[SYS] Listo.</span>
+                      <button onclick="document.getElementById('crt-status-banner').classList.add('hidden')" class="underline ml-3 text-[#f5a623]">Ocultar</button>
+                    </div>
+
+                    <div class="p-3 sm:p-4 space-y-4 overflow-y-auto">
+
+                      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-3 border-b border-[#4dabf7]/30">
+                        <div>
+                          <div class="flex items-center gap-2 mb-1">
+                            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-[#4dabf7]/20 text-[#4dabf7] border border-[#4dabf7]/50">VGA 256-COLOR</span>
+                            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-[#51cf66]/15 text-[#51cf66] border border-[#51cf66]/45">DOM ENGINE OK</span>
+                          </div>
+                          <h1 class="font-pixel text-2xl sm:text-3xl text-[#f5a623] tracking-wide leading-none">
+                            XML INCIDENCIAS
+                          </h1>
+                          <p class="text-xs text-[#cbd5e1] mt-1.5 max-w-2xl">
+                            Motor de depuración e inspección estructural de registros XML. Validación automática de fechas, integridad de campos y clasificación de hardware.
+                          </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                          <input type="file" id="xml-file-input" accept=".xml,text/xml" class="hidden" onchange="handleFileSelect(event)" />
+                          <button onclick="triggerFileInput()" class="crt-btn crt-btn-amber is-active">
+                            <span>[+] ABRIR .XML</span>
+                          </button>
+                          <button onclick="loadDemoXML()" class="crt-btn">
+                            <span>[DEMO]</span>
+                          </button>
+                          <button onclick="exportData('csv')" class="crt-btn">
+                            <span>[CSV]</span>
+                          </button>
+                          <button onclick="exportData('json')" class="crt-btn">
+                            <span>[JSON]</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- ZONA DE CARGA DRAG & DROP + MÉTRICAS DE INTEGRIDAD -->
+                      <div id="section-resumen" class="space-y-4">
+
+                        <div class="grid grid-cols-2 lg:grid-cols-4 border border-[#4dabf7]/45 divide-y lg:divide-y-0 lg:divide-x divide-[#4dabf7]/45 bg-[#0d1520]">
+                          <div class="p-3">
+                            <div class="text-[10px] uppercase text-[#4dabf7] tracking-wider font-semibold">Registros Originales</div>
+                            <div id="stat-original" class="font-pixel text-xl text-[#4dabf7] mt-1">0</div>
+                            <div class="text-[10px] text-[#8b9bb4] mt-0.5">Nodos &lt;<span id="doc-itemtag">incidencia</span>&gt;</div>
+                          </div>
+                          <div class="p-3">
+                            <div class="text-[10px] uppercase text-[#51cf66] tracking-wider font-semibold">Incidencias Válidas</div>
+                            <div id="stat-valid" class="font-pixel text-xl text-[#51cf66] mt-1">0</div>
+                            <div class="text-[10px] text-[#8b9bb4] mt-0.5">Superan filtros activos</div>
+                          </div>
+                          <div class="p-3">
+                            <div class="text-[10px] uppercase text-[#f5a623] tracking-wider font-semibold">Descarte por Fecha</div>
+                            <div id="stat-bad-date" class="font-pixel text-xl text-[#f5a623] mt-1">0</div>
+                            <div class="text-[10px] text-[#8b9bb4] mt-0.5">Inválidas o futuras</div>
+                          </div>
+                          <div class="p-3">
+                            <div class="text-[10px] uppercase text-[#ff6b6b] tracking-wider font-semibold">Sin Info Útil</div>
+                            <div id="stat-no-info" class="font-pixel text-xl text-[#ff6b6b] mt-1">0</div>
+                            <div class="text-[10px] text-[#8b9bb4] mt-0.5">Valores nulos / vacíos</div>
+                          </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                          <div id="drop-zone" onclick="triggerFileInput()" class="lg:col-span-7 border border-[#38d9a9]/55 bg-[#091019] p-3.5 cursor-pointer hover:bg-[#101c2b] transition-colors flex items-center justify-between gap-3">
+                            <div>
+                              <div class="text-xs font-bold text-[#38d9a9]">UNIDAD DE ENTRADA XML (ARRASTRAR O CLIC AQUÍ)</div>
+                              <div class="text-[11px] text-[#8b9bb4] mt-0.5">Procesamiento 100% local en navegador mediante DOMParser.</div>
+                            </div>
+                            <span class="crt-btn shrink-0">SELECCIONAR</span>
+                          </div>
+
+                          <div class="lg:col-span-5 border border-[#9775fa]/55 bg-[#091019] p-3 flex flex-col justify-between gap-2 text-[11px]">
+                            <div class="font-bold text-[#9775fa] uppercase">Reglas de Depuración Python:</div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#e2e8f0]">
+                                <input type="checkbox" id="chk-strict-date" checked onchange="reprocessFilters()" class="accent-[#51cf66]" />
+                                <span>Validar Fechas</span>
+                              </label>
+                              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#e2e8f0]">
+                                <input type="checkbox" id="chk-strict-info" checked onchange="reprocessFilters()" class="accent-[#51cf66]" />
+                                <span>Exigir Info Útil</span>
+                              </label>
+                              <button onclick="applyPreset('DISCARDED')" class="crt-btn crt-btn-danger py-0.5 px-2 text-[10px]">
+                                AUDITAR DESCARTES (<span id="stat-eliminated">0</span>)
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                      </div>
+
+                      <!-- CONSOLA DE FILTROS Y MACROS DE UN CLIC -->
+                      <div class="border border-[#38d9a9]/55 bg-[#091019] p-3 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#38d9a9]/30 pb-2">
+                          <span class="text-xs font-bold text-[#38d9a9] uppercase">Macros de Combinación Rápida</span>
+                          <div class="flex items-center gap-3 text-[11px]">
+                            <span id="active-filter-badge" class="text-[#f5a623] font-bold">[ACTIVO: TODO VÁLIDO]</span>
+                            <button onclick="resetAllFilters()" class="underline text-[#8b9bb4] hover:text-[#38d9a9]">Reiniciar [ESC]</button>
+                          </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5" id="preset-buttons-bar">
+                          <button data-preset="ALL_VALID" onclick="applyPreset('ALL_VALID')" class="crt-btn is-active">TODO VÁLIDO</button>
+                          <button data-preset="CRITICAL_LAPTOPS" onclick="applyPreset('CRITICAL_LAPTOPS')" class="crt-btn">CRÍTICO PORTÁTILES</button>
+                          <button data-preset="UNASSIGNED" onclick="applyPreset('UNASSIGNED')" class="crt-btn">SIN MARCA / INCOMPLETOS</button>
+                          <button data-preset="LAST_30_DAYS" onclick="applyPreset('LAST_30_DAYS')" class="crt-btn">ÚLTIMOS 30 DÍAS</button>
+                          <button data-preset="HW_NET" onclick="applyPreset('HW_NET')" class="crt-btn">HARDWARE Y RED</button>
+                          <button data-preset="HIGH_PRIORITY" onclick="applyPreset('HIGH_PRIORITY')" class="crt-btn">PRIORIDAD ALTA</button>
+                          <button data-preset="DISCARDED" onclick="applyPreset('DISCARDED')" class="crt-btn crt-btn-danger">VER DESCARTADOS</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+                          <div>
+                            <label class="block text-[10px] text-[#38d9a9] uppercase mb-1">Tipo Incidencia</label>
+                            <select id="filter-tipo-incidencia" onchange="applyDynamicFilters()" class="crt-input w-full">
+                              <option value="">(Todos)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-[10px] text-[#51cf66] uppercase mb-1">Tipo Equipo</label>
+                            <select id="filter-tipo-equipo" onchange="applyDynamicFilters()" class="crt-input w-full">
+                              <option value="">(Todos)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-[10px] text-[#9775fa] uppercase mb-1">Clases / Aula</label>
+                            <select id="filter-clases" onchange="applyDynamicFilters()" class="crt-input w-full">
+                              <option value="">(Todas)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-[10px] text-[#f5a623] uppercase mb-1">Prioridad</label>
+                            <select id="filter-prioridad" onchange="applyDynamicFilters()" class="crt-input w-full">
+                              <option value="">(Todas)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-[10px] text-[#4dabf7] uppercase mb-1">Marca (Modelo)</label>
+                            <select id="filter-marca" onchange="applyDynamicFilters()" class="crt-input w-full">
+                              <option value="">(Todas)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-[10px] text-[#cbd5e1] uppercase mb-1">Filtro Texto</label>
+                            <input type="text" id="filter-search" oninput="applyDynamicFilters()" placeholder="Buscar..." class="crt-input w-full" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- SECCIÓN DE ESTADÍSTICAS ESTILO RICH (Coloridas por dimensión) -->
+                      <div id="section-estadisticas" class="space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-bold text-[#4dabf7] uppercase">Desglose Estadístico (Clic en fila para filtrar)</span>
+                          <span class="text-[#8b9bb4]">Mostrando <strong id="showing-count" class="text-[#38d9a9]">0</strong> registros</span>
+                        </div>
+                        <div id="stats-tables-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                          <!-- Generado por JS -->
+                        </div>
+                      </div>
+
+                      <!-- SECCIÓN ÁRBOL XML ESTRUCTURAL (Violeta pastel) -->
+                      <div id="section-arbol" class="border border-[#9775fa]/55 bg-[#091019] p-3">
+                        <div class="flex items-center justify-between border-b border-[#9775fa]/30 pb-1.5 mb-2 text-xs">
+                          <span class="font-bold text-[#9775fa] uppercase">Estructura del Árbol XML (&lt;<span id="doc-roottag">incidencias</span>&gt;)</span>
+                          <span class="text-[10px] text-[#8b9bb4]">ESQUEMA DE NODOS</span>
+                        </div>
+                        <div id="xml-tree-container" class="text-xs leading-relaxed selectable-text font-mono-retro">
+                          <!-- Generado por JS -->
+                        </div>
+                      </div>
+
+                      <!-- SECCIÓN TABLA DE REGISTROS INDIVIDUALES (Verde fósforo) -->
+                      <div id="section-registros" class="border border-[#51cf66]/55 bg-[#091019] p-3 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-bold text-[#51cf66] uppercase">Registros Procesados</span>
+                          <span id="pagination-info" class="text-[#8b9bb4]">Página 1 de 1</span>
+                        </div>
+
+                        <div class="overflow-x-auto border border-[#51cf66]/35">
+                          <table class="w-full text-left border-collapse text-[11px]">
+                            <thead>
+                              <tr class="bg-[#51cf66] text-[#091019] font-bold">
+                                <th class="p-2 border-r border-[#091019]/25">#</th>
+                                <th class="p-2 border-r border-[#091019]/25">Fecha</th>
+                                <th class="p-2 border-r border-[#091019]/25">Tipo Incidencia</th>
+                                <th class="p-2 border-r border-[#091019]/25">Tipo Equipo</th>
+                                <th class="p-2 border-r border-[#091019]/25">Marca (Calc.)</th>
+                                <th class="p-2 border-r border-[#091019]/25">Clases</th>
+                                <th class="p-2 border-r border-[#091019]/25">Prioridad</th>
+                                <th class="p-2 border-r border-[#091019]/25">Estado</th>
+                                <th class="p-2 text-center">Nodo</th>
+                              </tr>
+                            </thead>
+                            <tbody id="records-table-body" class="divide-y divide-[#4dabf7]/20 text-[#e2e8f0]">
+                              <!-- Generado por JS -->
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2">
+                          <button id="btn-prev-page" onclick="changePage(-1)" class="crt-btn py-1 px-2.5">&lt; Anterior</button>
+                          <button id="btn-next-page" onclick="changePage(1)" class="crt-btn py-1 px-2.5">Siguiente &gt;</button>
+                        </div>
+                      </div>
+
+                    </div>
+                  </main>
+                </div>
+
+                <!-- Barra de Tareas Inferior Dentro del Monitor CRT -->
+                <footer class="os-taskbar">
+                  <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2.5 border-r border-[#4dabf7]/35 pr-3">
+                      <button onclick="switchView('RESUMEN')" title="Resumen" class="hover:opacity-75">
+                        <svg width="14" height="12" viewBox="0 0 18 16" fill="none" stroke="#f5a623" stroke-width="1.5"><path d="M1 3h5l2 2h9v9H1V3z"/></svg>
+                      </button>
+                      <button onclick="switchView('ESTADISTICAS')" title="Estadísticas" class="hover:opacity-75">
+                        <svg width="14" height="12" viewBox="0 0 18 16" fill="none" stroke="#38d9a9" stroke-width="1.5"><path d="M3 1h8l4 4v10H3V1z"/></svg>
+                      </button>
+                      <button onclick="switchView('ARBOL')" title="Árbol XML" class="hover:opacity-75">
+                        <svg width="14" height="12" viewBox="0 0 18 16" fill="none" stroke="#9775fa" stroke-width="1.5"><rect x="2" y="4" width="14" height="10"/><path d="M6 4V2h6v2"/></svg>
+                      </button>
+                      <button onclick="switchView('REGISTROS')" title="Registros" class="hover:opacity-75">
+                        <svg width="14" height="12" viewBox="0 0 18 16" fill="none" stroke="#51cf66" stroke-width="1.5"><rect x="3" y="1" width="12" height="14"/></svg>
+                      </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button onclick="switchView('RESUMEN')" id="tab-RESUMEN" class="taskbar-tab is-active">Resumen</button>
+                      <button onclick="switchView('ESTADISTICAS')" id="tab-ESTADISTICAS" class="taskbar-tab">Estadísticas</button>
+                      <button onclick="switchView('ARBOL')" id="tab-ARBOL" class="taskbar-tab">Árbol XML</button>
+                      <button onclick="switchView('REGISTROS')" id="tab-REGISTROS" class="taskbar-tab">Registros</button>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-3">
+                    <button onclick="toggleParallax3D()" id="btn-toggle-3d" class="hover:underline text-[10px] text-[#4dabf7]">3D: ON</button>
+                    <button onclick="toggleScanlines()" id="btn-toggle-scan" class="hover:underline text-[10px] text-[#38d9a9]">SCAN: ON</button>
+                    <button onclick="toggleSound()" id="btn-toggle-sound" class="flex items-center gap-1 hover:underline text-[10px] text-[#f5a623]" title="Alternar sonido">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#f5a623" stroke-width="1.4">
+                        <path d="M2 6h3l4-3v10l-4-3H2V6z"/>
+                        <path id="sound-wave-path" d="M12 5c1.2 1.5 1.2 4.5 0 6"/>
+                      </svg>
+                      <span id="sound-label">ON</span>
+                    </button>
+                    <span id="os-clock" class="font-bold tracking-wider text-[#51cf66]">15:37</span>
+                  </div>
+                </footer>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Frontal Inferior del Monitor CRT con Botón Físico POWER y LED -->
+        <div class="crt-bottom-chin">
+          <div class="flex items-center gap-3">
+            <span class="crt-badge-plate">NOSTALGIA TRINITRON 17"</span>
+            <span class="hidden sm:inline text-[10px] tracking-widest uppercase text-[#6e6659]">MULTISCAN VGA</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#544d42]">POWER</span>
+            <span class="crt-led" title="Indicador de encendido CRT"></span>
+            <button onclick="toggleCRTPower()" class="crt-power-btn" title="Encender / Apagar Monitor CRT" aria-label="Encender o apagar monitor"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Peana y Base del Monitor CRT -->
+      <div class="crt-pedestal"></div>
+      <div class="crt-pedestal-base"></div>
+    </div>
+  </div>
+
+  <!-- Modal Interior en Pantalla VGA para Inspección XML Crudo o Guía de Despliegue -->
+  <div id="retro-modal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="amber-window max-w-2xl w-full max-h-[82vh] flex flex-col" style="border-color: var(--violet);">
+      <div class="amber-titlebar" style="background: linear-gradient(90deg, #9775fa 0%, #7950f2 100%);">
+        <span id="modal-title">Inspector_Nodo.xml</span>
+        <div class="amber-win-controls">
+          <button onclick="closeModal()" class="amber-win-btn" style="background: #b197fc;">X</button>
+        </div>
+      </div>
+      <div id="modal-body" class="p-4 overflow-y-auto space-y-3 text-xs text-[#e2e8f0]">
+        <!-- Contenido dinámico -->
+      </div>
+      <div class="p-2.5 border-t border-[#9775fa]/40 bg-[#091019] flex justify-end gap-2">
+        <button onclick="copyModalContent()" class="crt-btn">Copiar Texto</button>
+        <button onclick="closeModal()" class="crt-btn is-active">Cerrar [ESC]</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MOTOR DE AUDIO SINTETIZADO RETRO (WEB AUDIO API: CLICS, DEGAUSS, POST, HDD)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playClickSound(freq = 540, type = 'square', duration = 0.03) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = ensureAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.45, ctx.currentTime + duration);
+
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // Sonido realista de interruptor mecánico + bobina de desmagnetización (Degauss)
+    function playDegaussAndRelaySound() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = ensureAudioCtx();
+        const now = ctx.currentTime;
+
+        // 1. Clic mecánico del relé
+        const clickOsc = ctx.createOscillator();
+        const clickGain = ctx.createGain();
+        clickOsc.type = 'triangle';
+        clickOsc.frequency.setValueAtTime(140, now);
+        clickOsc.frequency.exponentialRampToValueAtTime(42, now + 0.045);
+        clickGain.gain.setValueAtTime(0.18, now);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        clickOsc.connect(clickGain);
+        clickGain.connect(ctx.destination);
+        clickOsc.start(now);
+        clickOsc.stop(now + 0.055);
+
+        // 2. Zumbido magnético decrescente de bobina Degauss (~60Hz + armónico)
+        const humOsc = ctx.createOscillator();
+        const humGain = ctx.createGain();
+        humOsc.type = 'sawtooth';
+        humOsc.frequency.setValueAtTime(62, now + 0.03);
+        humOsc.frequency.linearRampToValueAtTime(54, now + 0.65);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(220, now + 0.03);
+
+        humGain.gain.setValueAtTime(0.001, now + 0.03);
+        humGain.gain.linearRampToValueAtTime(0.11, now + 0.09);
+        humGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.68);
+
+        humOsc.connect(filter);
+        filter.connect(humGain);
+        humGain.connect(ctx.destination);
+        humOsc.start(now + 0.03);
+        humOsc.stop(now + 0.7);
+      } catch (e) {}
+    }
+
+    // Pitido clásico único de BIOS POST (~1000 Hz onda cuadrada)
+    function playPostBeep() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = ensureAudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1000, now);
+
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.setValueAtTime(0.07, now + 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } catch (e) {}
+    }
+
+    // Pulsos filtrados que imitan el cabezal de un disco duro IDE de los 90
+    function playHddSeekTick() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = ensureAudioCtx();
+        const now = ctx.currentTime;
+        const bufferSize = ctx.sampleRate * 0.028;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.setValueAtTime(1450 + Math.random() * 650, now);
+        bandpass.Q.setValueAtTime(3.2, now);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+        noise.connect(bandpass);
+        bandpass.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+      } catch (e) {}
+    }
+
+    function playBootChord() {
+      if (!soundEnabled) return;
+      setTimeout(() => playClickSound(330, 'triangle', 0.1), 20);
+      setTimeout(() => playClickSound(440, 'triangle', 0.12), 90);
+      setTimeout(() => playClickSound(659.25, 'triangle', 0.18), 160);
+    }
+
+    // =========================================================================
+    // 2. SECUENCIA DE ENCENDIDO Y APAGADO REALISTA (BIOS POST / BOOT / CRT)
+    // =========================================================================
+    let bootTimers = [];
+    let isBooting = false;
+
+    function clearBootTimers() {
+      bootTimers.forEach(t => clearTimeout(t));
+      bootTimers = [];
+    }
+
+    function runBootSequence(playDegauss = true) {
+      clearBootTimers();
+      isBooting = true;
+      appState.crtPowered = true;
+      document.body.classList.remove('crt-powered-off');
+
+      const tubeStage = document.getElementById('crt-tube-stage');
+      const biosScreen = document.getElementById('bios-boot-screen');
+      const osLoader = document.getElementById('os-boot-loader');
+      const ideList = document.getElementById('bios-ide-list');
+      const pciSummary = document.getElementById('bios-pci-summary');
+      const ramCounter = document.getElementById('bios-ram-counter');
+      const ramStatus = document.getElementById('bios-ram-status');
+
+      // Reiniciar clases de animación del tubo
+      tubeStage.classList.remove('anim-collapse', 'anim-warmup', 'anim-degauss');
+      void tubeStage.offsetWidth; // Forzar reflow
+
+      biosScreen.classList.remove('hidden');
+      osLoader.classList.add('hidden');
+      ideList.innerHTML = '';
+      pciSummary.classList.add('hidden');
+      ramCounter.textContent = '640K Base';
+      ramStatus.textContent = '';
+
+      if (playDegauss) {
+        playDegaussAndRelaySound();
+        tubeStage.classList.add('anim-warmup');
+        bootTimers.push(setTimeout(() => {
+          tubeStage.classList.remove('anim-warmup');
+          tubeStage.classList.add('anim-degauss');
+        }, 630));
+      }
+
+      // Pitido POST clásico a los 520ms
+      bootTimers.push(setTimeout(() => {
+        playPostBeep();
+      }, 520));
+
+      // Conteo progresivo de memoria RAM (640K Base + 15360K Extended OK = 16384K)
+      const ramSteps = [
+        { delay: 680, text: '640K Base + 2048K Extended' },
+        { delay: 800, text: '640K Base + 6144K Extended' },
+        { delay: 920, text: '640K Base + 10240K Extended' },
+        { delay: 1040, text: '640K Base + 15360K Extended OK', status: '(16384K Total OK)' }
+      ];
+
+      ramSteps.forEach(step => {
+        bootTimers.push(setTimeout(() => {
+          ramCounter.textContent = step.text;
+          if (step.status) ramStatus.textContent = step.status;
+          playClickSound(880, 'sine', 0.012);
+        }, step.delay));
+      });
+
+      // Detección secuencial de unidades IDE
+      const ideLines = [
+        { delay: 1220, html: 'Detecting IDE Primary Master ... <span class="text-[#51cf66] font-semibold">QUANTUM FIREBALL 1.2GB</span>' },
+        { delay: 1380, html: 'Detecting IDE Primary Slave  ... <span class="text-slate-500">None</span>' },
+        { delay: 1520, html: 'Detecting IDE Secondary Master.. <span class="text-[#4dabf7] font-semibold">SONY CD-ROM CDU311</span>' },
+        { delay: 1650, html: 'Detecting IDE Secondary Slave .. <span class="text-slate-500">None</span>' }
+      ];
+
+      ideLines.forEach(item => {
+        bootTimers.push(setTimeout(() => {
+          const div = document.createElement('div');
+          div.innerHTML = item.html;
+          ideList.appendChild(div);
+          playHddSeekTick();
+        }, item.delay));
+      });
+
+      // Resumen PCI / Plug & Play
+      bootTimers.push(setTimeout(() => {
+        pciSummary.classList.remove('hidden');
+      }, 1820));
+
+      // Fase 2: Barra de carga segmentada de NostalgiaOS 95 / XML-Workbench
+      bootTimers.push(setTimeout(() => {
+        osLoader.classList.remove('hidden');
+        const segContainer = document.getElementById('os-boot-segments');
+        segContainer.innerHTML = '';
+        const palette = ['#4dabf7', '#38d9a9', '#51cf66', '#f5a623'];
+        for (let i = 0; i < 16; i++) {
+          const seg = document.createElement('div');
+          seg.className = 'h-full opacity-15 transition-opacity duration-75';
+          seg.style.backgroundColor = palette[Math.floor(i / 4)];
+          segContainer.appendChild(seg);
+        }
+
+        const bootMessages = [
+          'Cargando HIMEM.SYS y gestor de memoria extendida...',
+          'Inicializando controlador VGA S3 Trio64V+ (640x480x256)...',
+          'Montando sistema de archivos XML-Workbench...',
+          'Verificando motor DOMParser y reglas de integridad...',
+          'Iniciando entorno gráfico NostalgiaOS 95...'
+        ];
+
+        for (let step = 1; step <= 16; step++) {
+          bootTimers.push(setTimeout(() => {
+            const segments = segContainer.children;
+            if (segments[step - 1]) {
+              segments[step - 1].classList.remove('opacity-15');
+              segments[step - 1].classList.add('opacity-100');
+            }
+            const pct = Math.round((step / 16) * 100);
+            document.getElementById('os-boot-pct').textContent = `${pct}%`;
+            const msgIdx = Math.min(bootMessages.length - 1, Math.floor((step - 1) / 3.3));
+            document.getElementById('os-boot-step-text').textContent = bootMessages[msgIdx];
+            if (step % 2 === 1) playHddSeekTick();
+          }, step * 68));
+        }
+
+        // Transición final al escritorio
+        bootTimers.push(setTimeout(() => {
+          finishBootToDesktop();
+        }, 16 * 68 + 180));
+      }, 2050));
+    }
+
+    function skipBootSequence() {
+      if (!isBooting) return;
+      playClickSound(650, 'square', 0.03);
+      finishBootToDesktop();
+    }
+
+    function finishBootToDesktop() {
+      clearBootTimers();
+      isBooting = false;
+      const biosScreen = document.getElementById('bios-boot-screen');
+      biosScreen.classList.add('hidden');
+      playBootChord();
+    }
+
+    function shutdownCRTSequence() {
+      clearBootTimers();
+      isBooting = false;
+      appState.crtPowered = false;
+
+      const tubeStage = document.getElementById('crt-tube-stage');
+      const phosphorDot = document.getElementById('crt-phosphor-dot');
+
+      // Clic mecánico del botón de apagado + descarga estática sutil
+      playClickSound(160, 'triangle', 0.08);
+      tubeStage.classList.remove('anim-warmup', 'anim-degauss');
+      void tubeStage.offsetWidth;
+      tubeStage.classList.add('anim-collapse');
+
+      // Destello del punto central de fósforo que se desvanece lentamente
+      setTimeout(() => {
+        phosphorDot.classList.add('is-fading');
+        document.body.classList.add('crt-powered-off');
+        setTimeout(() => {
+          phosphorDot.classList.remove('is-fading');
+        }, 650);
+      }, 360);
+    }
+
+    // =========================================================================
+    // 3. DATASET XML DE DEMOSTRACIÓN INTEGRADO
+    // =========================================================================
+    const DEMO_XML_STRING = `<?xml version="1.0" encoding="UTF-8"?>
+<incidencias>
+  <incidencia>
+    <Fecha>14/11/2026</Fecha>
+    <Tipo_de_incidencia>Hardware</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>Lenovo ThinkPad T14</Modelo>
+    <Modelo>HP EliteDesk 800</Modelo>
+    <Clases>Aula 101 - Informática</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Batería hinchada y pantalla parpadea al mover la bisagra.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>2026-11-12</Fecha>
+    <Tipo_de_incidencia>Red / WiFi</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>Apple MacBook Air M2</Modelo>
+    <Modelo>Dell OptiPlex 7090</Modelo>
+    <Clases>Sala de Profesores</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Sin conexión a la red troncal VLAN docentes.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>10/11/2026</Fecha>
+    <Tipo_de_incidencia>Software</Tipo_de_incidencia>
+    <Tipo_de_equipo>Sobremesa</Tipo_de_equipo>
+    <Modelo>Asus VivoBook</Modelo>
+    <Modelo>HP ProDesk 400 G7</Modelo>
+    <Clases>Laboratorio B</Clases>
+    <Prioridad>Media</Prioridad>
+    <Descripcion>Error de licencias en suite de diseño CAD.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>05/11/2026</Fecha>
+    <Tipo_de_incidencia>Proyección / AV</Tipo_de_incidencia>
+    <Tipo_de_equipo>Proyector</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>Epson EB-U05</Modelo>
+    <Clases>Aula Magna</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Lámpara agotada y cable HDMI deteriorado.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>02/11/2026</Fecha>
+    <Tipo_de_incidencia>Hardware</Tipo_de_incidencia>
+    <Tipo_de_equipo>Sobremesa</Tipo_de_equipo>
+    <Modelo>Lenovo IdeaPad</Modelo>
+    <Modelo>Dell OptiPlex 5080</Modelo>
+    <Clases>Aula 204</Clases>
+    <Prioridad>Baja</Prioridad>
+    <Descripcion>Teclado con teclas atascadas y ratón óptico fallando.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>28/10/2026</Fecha>
+    <Tipo_de_incidencia>Red / WiFi</Tipo_de_incidencia>
+    <Tipo_de_equipo>Switch / Router</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>Cisco Catalyst 2960</Modelo>
+    <Clases>Rack Planta 2</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Puerto 14 sin enlace PoE hacia punto de acceso.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>25/10/2026</Fecha>
+    <Tipo_de_incidencia>Software</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>HP ProBook 450 G9</Modelo>
+    <Modelo></Modelo>
+    <Clases>Aula 102</Clases>
+    <Prioridad>Media</Prioridad>
+    <Descripcion>Actualización de sistema operativo bloqueada al 85%.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>19/10/2026</Fecha>
+    <Tipo_de_incidencia>Hardware</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>Dell Latitude</Modelo>
+    <Clases>Biblioteca</Clases>
+    <Prioridad>Media</Prioridad>
+    <Descripcion>Equipo de préstamo sin etiqueta de marca en el primer nodo Modelo.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>15/10/2026</Fecha>
+    <Tipo_de_incidencia>Impresión</Tipo_de_incidencia>
+    <Tipo_de_equipo>Impresora</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>Brother MFC-L8690CDW</Modelo>
+    <Clases>Secretaría</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Atasco continuo en bandeja 2 y tambor al 5%.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>08/10/2026</Fecha>
+    <Tipo_de_incidencia>Hardware</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>Asus ExpertBook B1</Modelo>
+    <Modelo>Lenovo ThinkCentre</Modelo>
+    <Clases>Aula 101 - Informática</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>No enciende tras caída accidental; posible daño en placa base.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>12/09/2026</Fecha>
+    <Tipo_de_incidencia>Software</Tipo_de_incidencia>
+    <Tipo_de_equipo>Sobremesa</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>Apple iMac 24</Modelo>
+    <Clases>Aula Multimedia</Clases>
+    <Prioridad>Baja</Prioridad>
+    <Descripcion>Instalación de plugins de edición de audio solicitada por departamento.</Descripcion>
+  </incidencia>
+  <incidencia>
+    <Fecha>03/09/2026</Fecha>
+    <Tipo_de_incidencia>Red / WiFi</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>Lenovo ThinkPad X1</Modelo>
+    <Modelo></Modelo>
+    <Clases>Dirección</Clases>
+    <Prioridad>Media</Prioridad>
+    <Descripcion>Certificado digital VPN caducado.</Descripcion>
+  </incidencia>
+  <!-- REGISTRO INVÁLIDO 1: FECHA FUTURA -->
+  <incidencia>
+    <Fecha>25/12/2029</Fecha>
+    <Tipo_de_incidencia>Hardware</Tipo_de_incidencia>
+    <Tipo_de_equipo>Portátil</Tipo_de_equipo>
+    <Modelo>Lenovo Futuro</Modelo>
+    <Modelo></Modelo>
+    <Clases>Aula 999</Clases>
+    <Prioridad>Alta</Prioridad>
+    <Descripcion>Registro de prueba con fecha futura.</Descripcion>
+  </incidencia>
+  <!-- REGISTRO INVÁLIDO 2: FECHA VACÍA -->
+  <incidencia>
+    <Fecha></Fecha>
+    <Tipo_de_incidencia>Software</Tipo_de_incidencia>
+    <Tipo_de_equipo>Sobremesa</Tipo_de_equipo>
+    <Modelo></Modelo>
+    <Modelo>HP Compaq</Modelo>
+    <Clases>Aula 105</Clases>
+    <Prioridad>Baja</Prioridad>
+    <Descripcion>Registro sin fecha registrada.</Descripcion>
+  </incidencia>
+  <!-- REGISTRO INVÁLIDO 3: SIN INFORMACIÓN ÚTIL -->
+  <incidencia>
+    <Fecha>01/11/2026</Fecha>
+    <Tipo_de_incidencia>n/a</Tipo_de_incidencia>
+    <Tipo_de_equipo>null</Tipo_de_equipo>
+    <Modelo>-</Modelo>
+    <Modelo>-</Modelo>
+    <Clases>sin datos</Clases>
+    <Prioridad>desconocido</Prioridad>
+    <Descripcion>Registro corrupto sin información útil.</Descripcion>
+  </incidencia>
+</incidencias>`;
+
+    // =========================================================================
+    // 3. ESTADO DE LA APLICACIÓN
+    // =========================================================================
+    let appState = {
+      filename: 'incidencies_demo.xml',
+      rootTag: 'incidencias',
+      itemTag: 'incidencia',
+      sampleFields: [],
+      allRecords: [],
+      validRecords: [],
+      discardedRecords: [],
+      filteredRecords: [],
+      eliminatedByDate: 0,
+      eliminatedByInfo: 0,
+      activePreset: 'ALL_VALID',
+      activeView: 'RESUMEN',
+      currentPage: 1,
+      pageSize: 7,
+      parallaxEnabled: true,
+      scanlinesEnabled: true,
+      crtPowered: true
+    };
+
+    // =========================================================================
+    // 4. LÓGICA PORTADA EXACTAMENTE DEL SCRIPT PYTHON
+    // =========================================================================
+    function getTagValue(el, tagName) {
+      const node = el.querySelector(tagName);
+      if (!node) {
+        const children = Array.from(el.children);
+        const found = children.find(c => c.tagName.toLowerCase() === tagName.toLowerCase());
+        return found ? (found.textContent || '').trim() : '';
+      }
+      return (node.textContent || '').trim();
+    }
+
+    function extractMarca(el) {
+      const modeloNodes = Array.from(el.children).filter(c => c.tagName.toLowerCase() === 'modelo');
+      const modelos = modeloNodes.map(m => m.textContent || '').concat(['', '']);
+      const tipoEquipo = getTagValue(el, 'Tipo_de_equipo');
+      const i = tipoEquipo.startsWith('Port') ? 0 : 1;
+      return (modelos[i] || '').trim() || '(vacío)';
+    }
+
+    function validateFecha(el) {
+      const children = Array.from(el.children);
+      const campo = children.find(e => {
+        const t = e.tagName.toLowerCase();
+        return t.includes('fecha') || t.includes('date') || t === 'data' || t.startsWith('data_') || t.includes('marca_temporal');
+      });
+
+      if (!campo) {
+        return { valid: true, dateObj: null, rawText: '(sin campo fecha)' };
+      }
+
+      let texto = (campo.textContent || '').trim();
+      if (!texto) {
+        return { valid: false, dateObj: null, rawText: '(vacía)' };
+      }
+
+      const cleanText = texto.split('T')[0].split(' ')[0];
+      const parsedDate = parseMultiFormatDate(cleanText);
+
+      if (!parsedDate) {
+        return { valid: false, dateObj: null, rawText: cleanText };
+      }
+
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+
+      if (parsedDate > today) {
+        return { valid: false, dateObj: parsedDate, rawText: cleanText };
+      }
+
+      return { valid: true, dateObj: parsedDate, rawText: cleanText };
+    }
+
+    function parseMultiFormatDate(str) {
+      let m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) {
+        const y = parseInt(m[1], 10), mo = parseInt(m[2], 10) - 1, d = parseInt(m[3], 10);
+        const dt = new Date(y, mo, d);
+        if (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) return dt;
+      }
+
+      m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (m) {
+        const d = parseInt(m[1], 10), mo = parseInt(m[2], 10) - 1, y = parseInt(m[3], 10);
+        const dt = new Date(y, mo, d);
+        if (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) return dt;
+      }
+
+      m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+      if (m) {
+        const d = parseInt(m[1], 10), mo = parseInt(m[2], 10) - 1, y = 2000 + parseInt(m[3], 10);
+        const dt = new Date(y, mo, d);
+        if (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) return dt;
+      }
+
+      m = str.match(/^(\d{4})$/);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        return new Date(y, 0, 1);
+      }
+
+      return null;
+    }
+
+    function hasUsefulInformation(el) {
+      const campos = ['Tipo_de_incidencia', 'Tipo_de_equipo', 'Clases', 'Prioridad'];
+      const valoresVacios = ['', 'n/a', 'null', 'none', 'desconocido', 'sin datos', '-'];
+
+      for (const campo of campos) {
+        const valor = getTagValue(el, campo).toLowerCase();
+        if (!valoresVacios.includes(valor)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 5. PROCESAMIENTO XML Y FILTRADO
+    // =========================================================================
+    function processXMLString(xmlString, filename = 'archivo.xml') {
+      try {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlString, 'application/xml');
+
+        if (xmlDoc.querySelector('parsererror')) {
+          showStatus('[ERROR] El archivo seleccionado contiene errores de sintaxis XML.');
+          playClickSound(180, 'sawtooth', 0.2);
+          return;
+        }
+
+        const raiz = xmlDoc.documentElement;
+        const originales = Array.from(raiz.children);
+
+        if (originales.length === 0) {
+          showStatus('[AVISO] El nodo raíz XML no contiene registros hijos.');
+          return;
+        }
+
+        appState.filename = filename;
+        appState.rootTag = raiz.tagName;
+        appState.itemTag = originales[0].tagName;
+        appState.sampleFields = Array.from(originales[0].children).map(c => c.tagName);
+
+        const serializer = new XMLSerializer();
+        appState.allRecords = originales.map((el, idx) => {
+          const fechaCheck = validateFecha(el);
+          const infoCheck = hasUsefulInformation(el);
+
+          return {
+            id: idx + 1,
+            fechaRaw: fechaCheck.rawText,
+            fechaObj: fechaCheck.dateObj,
+            isDateValid: fechaCheck.valid,
+            hasUsefulInfo: infoCheck,
+            Tipo_de_incidencia: getTagValue(el, 'Tipo_de_incidencia') || '(vacío)',
+            Tipo_de_equipo: getTagValue(el, 'Tipo_de_equipo') || '(vacío)',
+            Clases: getTagValue(el, 'Clases') || '(vacío)',
+            Prioridad: getTagValue(el, 'Prioridad') || '(vacío)',
+            Marca: extractMarca(el),
+            Descripcion: getTagValue(el, 'Descripcion') || getTagValue(el, 'Observaciones') || '',
+            rawXML: formatXMLPretty(serializer.serializeToString(el))
+          };
+        });
+
+        reprocessFilters();
+        playBootChord();
+        showStatus(`[OK] Procesados ${originales.length} registros desde "${filename}".`);
+      } catch (err) {
+        console.error(err);
+        showStatus('[ERROR] Fallo crítico al analizar el documento XML.');
+      }
+    }
+
+    function reprocessFilters() {
+      const strictDate = document.getElementById('chk-strict-date').checked;
+      const strictInfo = document.getElementById('chk-strict-info').checked;
+
+      let valid = [];
+      let discarded = [];
+      let elimDate = 0;
+      let elimInfo = 0;
+
+      for (const rec of appState.allRecords) {
+        if (strictDate && !rec.isDateValid) {
+          elimDate++;
+          discarded.push({ ...rec, discardReason: `Fecha inválida o futura (${rec.fechaRaw})` });
+          continue;
+        }
+        if (strictInfo && !rec.hasUsefulInfo) {
+          elimInfo++;
+          discarded.push({ ...rec, discardReason: 'Sin información útil (valores vacíos/nulos)' });
+          continue;
+        }
+        valid.push({ ...rec, discardReason: null });
+      }
+
+      appState.validRecords = valid;
+      appState.discardedRecords = discarded;
+      appState.eliminatedByDate = elimDate;
+      appState.eliminatedByInfo = elimInfo;
+
+      updateIntegrityPanel();
+      updateXMLTree();
+      populateDynamicSelects();
+      applyPreset(appState.activePreset, false);
+    }
+
+    // =========================================================================
+    // 6. PRESETS Y FILTROS CRUZADOS
+    // =========================================================================
+    function applyPreset(presetName, playSfx = true) {
+      if (playSfx) playClickSound(620, 'square', 0.035);
+      appState.activePreset = presetName;
+      appState.currentPage = 1;
+
+      document.querySelectorAll('#preset-buttons-bar button').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.preset === presetName);
+      });
+
+      document.getElementById('filter-tipo-incidencia').value = '';
+      document.getElementById('filter-tipo-equipo').value = '';
+      document.getElementById('filter-clases').value = '';
+      document.getElementById('filter-prioridad').value = '';
+      document.getElementById('filter-marca').value = '';
+      document.getElementById('filter-search').value = '';
+
+      const badgeMap = {
+        'ALL_VALID': '[ACTIVO: TODO VÁLIDO]',
+        'CRITICAL_LAPTOPS': '[ACTIVO: CRÍTICO PORTÁTILES]',
+        'UNASSIGNED': '[ACTIVO: SIN MARCA / INCOMPLETOS]',
+        'LAST_30_DAYS': '[ACTIVO: ÚLTIMOS 30 DÍAS]',
+        'HW_NET': '[ACTIVO: HARDWARE Y RED]',
+        'HIGH_PRIORITY': '[ACTIVO: PRIORIDAD ALTA]',
+        'DISCARDED': '[AUDITORÍA: REGISTROS DESCARTADOS]'
+      };
+      document.getElementById('active-filter-badge').textContent = badgeMap[presetName] || presetName;
+
+      applyDynamicFilters();
+    }
+
+    function applyDynamicFilters() {
+      const preset = appState.activePreset;
+      let baseSet = preset === 'DISCARDED' ? [...appState.discardedRecords] : [...appState.validRecords];
+
+      if (preset === 'CRITICAL_LAPTOPS') {
+        baseSet = baseSet.filter(r =>
+          r.Prioridad.toLowerCase().includes('alta') &&
+          r.Tipo_de_equipo.toLowerCase().startsWith('port')
+        );
+      } else if (preset === 'UNASSIGNED') {
+        baseSet = baseSet.filter(r =>
+          r.Marca === '(vacío)' ||
+          r.Tipo_de_incidencia === '(vacío)' ||
+          r.Tipo_de_equipo === '(vacío)' ||
+          r.Clases === '(vacío)' ||
+          r.Prioridad === '(vacío)'
+        );
+      } else if (preset === 'LAST_30_DAYS') {
+        const limitDate = new Date();
+        limitDate.setDate(limitDate.getDate() - 30);
+        baseSet = baseSet.filter(r => r.fechaObj && r.fechaObj >= limitDate);
+      } else if (preset === 'HW_NET') {
+        baseSet = baseSet.filter(r => {
+          const t = r.Tipo_de_incidencia.toLowerCase();
+          return t.includes('hard') || t.includes('red') || t.includes('wifi') || t.includes('net');
+        });
+      } else if (preset === 'HIGH_PRIORITY') {
+        baseSet = baseSet.filter(r => {
+          const p = r.Prioridad.toLowerCase();
+          return p.includes('alta') || p.includes('urgente') || p.includes('crític');
+        });
+      }
+
+      const fTipoInc = document.getElementById('filter-tipo-incidencia').value;
+      const fTipoEq = document.getElementById('filter-tipo-equipo').value;
+      const fClases = document.getElementById('filter-clases').value;
+      const fPrio = document.getElementById('filter-prioridad').value;
+      const fMarca = document.getElementById('filter-marca').value;
+      const fSearch = document.getElementById('filter-search').value.trim().toLowerCase();
+
+      if (fTipoInc) baseSet = baseSet.filter(r => r.Tipo_de_incidencia === fTipoInc);
+      if (fTipoEq) baseSet = baseSet.filter(r => r.Tipo_de_equipo === fTipoEq);
+      if (fClases) baseSet = baseSet.filter(r => r.Clases === fClases);
+      if (fPrio) baseSet = baseSet.filter(r => r.Prioridad === fPrio);
+      if (fMarca) baseSet = baseSet.filter(r => r.Marca === fMarca);
+
+      if (fSearch) {
+        baseSet = baseSet.filter(r =>
+          r.Tipo_de_incidencia.toLowerCase().includes(fSearch) ||
+          r.Tipo_de_equipo.toLowerCase().includes(fSearch) ||
+          r.Clases.toLowerCase().includes(fSearch) ||
+          r.Prioridad.toLowerCase().includes(fSearch) ||
+          r.Marca.toLowerCase().includes(fSearch) ||
+          r.Descripcion.toLowerCase().includes(fSearch) ||
+          r.fechaRaw.toLowerCase().includes(fSearch)
+        );
+      }
+
+      appState.filteredRecords = baseSet;
+      appState.currentPage = 1;
+
+      renderStatsTables();
+      renderRecordsTable();
+    }
+
+    function resetAllFilters() {
+      playClickSound(420, 'square', 0.04);
+      document.getElementById('chk-strict-date').checked = true;
+      document.getElementById('chk-strict-info').checked = true;
+      appState.activePreset = 'ALL_VALID';
+      reprocessFilters();
+      showStatus('[SYS] Filtros restaurados. Mostrando registros válidos.');
+    }
+
+    function filterByStatClick(fieldKey, value) {
+      playClickSound(720, 'triangle', 0.035);
+      const selectMap = {
+        'Tipo_de_incidencia': 'filter-tipo-incidencia',
+        'Tipo_de_equipo': 'filter-tipo-equipo',
+        'Clases': 'filter-clases',
+        'Prioridad': 'filter-prioridad',
+        'Marca': 'filter-marca'
+      };
+      const selectId = selectMap[fieldKey];
+      if (!selectId) return;
+
+      const el = document.getElementById(selectId);
+      el.value = el.value === value ? '' : value;
+      applyDynamicFilters();
+    }
+
+    // =========================================================================
+    // 7. NAVEGACIÓN ENTRE VISTAS DENTRO DEL MONITOR
+    // =========================================================================
+    function switchView(viewName) {
+      playClickSound(580, 'square', 0.03);
+      appState.activeView = viewName;
+
+      // Actualizar iconos del escritorio y pestañas de barra de tareas
+      ['RESUMEN', 'ESTADISTICAS', 'ARBOL', 'REGISTROS'].forEach(v => {
+        const iconEl = document.getElementById(`icon-${v}`);
+        const tabEl = document.getElementById(`tab-${v}`);
+        if (iconEl) iconEl.classList.toggle('is-selected', v === viewName);
+        if (tabEl) tabEl.classList.toggle('is-active', v === viewName);
+      });
+
+      const titles = {
+        'RESUMEN': 'Resumen',
+        'ESTADISTICAS': 'Estadísticas',
+        'ARBOL': 'Árbol XML',
+        'REGISTROS': 'Registros'
+      };
+      document.getElementById('breadcrumb-current').textContent = titles[viewName] || viewName;
+
+      const targetMap = {
+        'RESUMEN': 'section-resumen',
+        'ESTADISTICAS': 'section-estadisticas',
+        'ARBOL': 'section-arbol',
+        'REGISTROS': 'section-registros'
+      };
+      const targetEl = document.getElementById(targetMap[viewName]);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 8. RENDERIZADO DE UI (MÉTRICAS, ÁRBOL XML, TABLAS RICH Y REGISTROS)
+    // =========================================================================
+    function updateIntegrityPanel() {
+      document.getElementById('doc-filename').textContent = appState.filename;
+      document.getElementById('doc-roottag').textContent = appState.rootTag;
+      document.getElementById('doc-itemtag').textContent = appState.itemTag;
+
+      document.getElementById('top-valid-badge').textContent = appState.validRecords.length.toLocaleString();
+      document.getElementById('top-orig-badge').textContent = appState.allRecords.length.toLocaleString();
+
+      document.getElementById('stat-original').textContent = appState.allRecords.length.toLocaleString();
+      document.getElementById('stat-valid').textContent = appState.validRecords.length.toLocaleString();
+      document.getElementById('stat-eliminated').textContent = appState.discardedRecords.length.toLocaleString();
+      document.getElementById('stat-bad-date').textContent = appState.eliminatedByDate.toLocaleString();
+      document.getElementById('stat-no-info').textContent = appState.eliminatedByInfo.toLocaleString();
+    }
+
+    function updateXMLTree() {
+      const container = document.getElementById('xml-tree-container');
+      const validCount = appState.validRecords.length;
+      const fieldsHtml = appState.sampleFields.map((f, idx) => {
+        const isLast = idx === appState.sampleFields.length - 1;
+        const branch = isLast ? '└──' : '├──';
+        return `<div class="pl-5 text-[#d9cbb2]"><span class="text-[#8a7f6d]">${branch} ${idx + 1}.</span> <span class="text-[#f4be52]">&lt;${escapeHTML(f)}&gt;</span></div>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="font-bold text-[#e5a93b]">&lt;${escapeHTML(appState.rootTag)}&gt;</div>
+        <div class="pl-2 text-[#d9cbb2] font-semibold">└── &lt;${escapeHTML(appState.itemTag)}&gt; <span class="text-[#8a7f6d] font-normal">x ${validCount.toLocaleString()} registros válidos</span></div>
+        ${fieldsHtml}
+      `;
+    }
+
+    function populateDynamicSelects() {
+      const source = appState.validRecords;
+      const configs = [
+        { id: 'filter-tipo-incidencia', key: 'Tipo_de_incidencia', defaultLabel: '(Todos)' },
+        { id: 'filter-tipo-equipo', key: 'Tipo_de_equipo', defaultLabel: '(Todos)' },
+        { id: 'filter-clases', key: 'Clases', defaultLabel: '(Todas)' },
+        { id: 'filter-prioridad', key: 'Prioridad', defaultLabel: '(Todas)' },
+        { id: 'filter-marca', key: 'Marca', defaultLabel: '(Todas)' }
+      ];
+
+      configs.forEach(cfg => {
+        const select = document.getElementById(cfg.id);
+        const uniqueVals = [...new Set(source.map(r => r[cfg.key]))].sort();
+        select.innerHTML = `<option value="">${cfg.defaultLabel}</option>` +
+          uniqueVals.map(v => `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join('');
+      });
+    }
+
+    function renderStatsTables() {
+      const grid = document.getElementById('stats-tables-grid');
+      const records = appState.filteredRecords;
+      const total = records.length;
+      document.getElementById('showing-count').textContent = total.toLocaleString();
+
+      const dimensions = [
+        { key: 'Tipo_de_incidencia', title: 'Tipo_de_incidencia', accent: '#38d9a9' },
+        { key: 'Tipo_de_equipo', title: 'Tipo_de_equipo', accent: '#51cf66' },
+        { key: 'Clases', title: 'Clases', accent: '#9775fa' },
+        { key: 'Prioridad', title: 'Prioridad', accent: '#f5a623' },
+        { key: 'Marca', title: 'Marca (según equipo)', accent: '#4dabf7' }
+      ];
+
+      if (total === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full border border-[#ff6b6b]/55 bg-[#091019] p-5 text-center">
+            <div class="font-pixel text-xs text-[#ff6b6b]">[!] SIN REGISTROS COINCIDENTES</div>
+            <div class="text-[11px] text-[#8b9bb4] mt-1">Ninguna incidencia cumple con la combinación de filtros actual.</div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = dimensions.map(dim => {
+        const counts = {};
+        records.forEach(r => {
+          const val = r[dim.key] || '(vacío)';
+          counts[val] = (counts[val] || 0) + 1;
+        });
+
+        const sortedEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const maxCount = sortedEntries[0][1];
+
+        const rowsHtml = sortedEntries.map(([val, count]) => {
+          const pct = ((count / total) * 100).toFixed(1);
+          const blocksCount = Math.max(1, Math.round((count / maxCount) * 12));
+          const asciiBlocks = '█'.repeat(blocksCount);
+
+          let barColor = dim.accent;
+          if (dim.key === 'Prioridad') {
+            const low = val.toLowerCase();
+            if (low.includes('alta')) barColor = '#ff6b6b';
+            else if (low.includes('media')) barColor = '#f5a623';
+            else if (low.includes('baja')) barColor = '#51cf66';
+          }
+
+          return `
+            <tr onclick="filterByStatClick('${dim.key}', '${escapeJSString(val)}')" class="hover:bg-white/5 cursor-pointer transition-colors group" title="Clic para filtrar por: ${escapeHTML(val)}">
+              <td class="py-1 px-2 text-[#e2e8f0] truncate max-w-[125px] group-hover:underline" style="color: ${val === '(vacío)' ? '#8b9bb4' : '#e2e8f0'}">${escapeHTML(val)}</td>
+              <td class="py-1 px-2 text-right font-bold" style="color: ${barColor}">${count}</td>
+              <td class="py-1 px-2 text-right text-[#8b9bb4]">${pct}%</td>
+              <td class="py-1 px-2 font-mono-retro tracking-tighter text-[10px]" style="color: ${barColor}">${asciiBlocks}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="border bg-[#091019] flex flex-col" style="border-color: ${dim.accent}75">
+            <div class="bg-[#131e2c] border-b px-2.5 py-1.5 flex items-center justify-between text-[11px]" style="border-color: ${dim.accent}60">
+              <span class="font-bold" style="color: ${dim.accent}">${dim.title}</span>
+              <span class="text-[#8b9bb4] font-semibold">${sortedEntries.length}</span>
+            </div>
+            <div class="p-1.5 overflow-x-auto">
+              <table class="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-700/60 text-[10px] uppercase text-[#8b9bb4]">
+                    <th class="py-1 px-2 text-left">Valor</th>
+                    <th class="py-1 px-2 text-right">Cant.</th>
+                    <th class="py-1 px-2 text-right">%</th>
+                    <th class="py-1 px-2 text-left">Barra</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecordsTable() {
+      const tbody = document.getElementById('records-table-body');
+      const records = appState.filteredRecords;
+      const totalPages = Math.max(1, Math.ceil(records.length / appState.pageSize));
+
+      if (appState.currentPage > totalPages) appState.currentPage = totalPages;
+      const start = (appState.currentPage - 1) * appState.pageSize;
+      const pageItems = records.slice(start, start + appState.pageSize);
+
+      document.getElementById('pagination-info').textContent =
+        `Página ${appState.currentPage} de ${totalPages} (${records.length} registros)`;
+      document.getElementById('btn-prev-page').disabled = appState.currentPage <= 1;
+      document.getElementById('btn-next-page').disabled = appState.currentPage >= totalPages;
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="p-5 text-center text-[#8b9bb4]">
+              No hay incidencias para mostrar con los filtros actuales.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = pageItems.map(rec => {
+        const prioLower = rec.Prioridad.toLowerCase();
+        let prioStyle = 'border-[#51cf66]/60 bg-[#51cf66]/10 text-[#51cf66]';
+        if (prioLower.includes('alta')) prioStyle = 'border-[#ff6b6b] bg-[#ff6b6b]/20 text-[#ff6b6b] font-bold';
+        else if (prioLower.includes('media')) prioStyle = 'border-[#f5a623]/75 bg-[#f5a623]/15 text-[#f5a623]';
+
+        const statusBadge = rec.discardReason
+          ? `<span class="border border-[#ff6b6b] bg-[#ff6b6b]/15 text-[#ff6b6b] px-1.5 py-0.5 text-[10px]" title="${escapeHTML(rec.discardReason)}">DESCARTADO</span>`
+          : `<span class="border border-[#51cf66]/70 bg-[#51cf66]/15 text-[#51cf66] px-1.5 py-0.5 text-[10px]">VÁLIDO</span>`;
+
+        return `
+          <tr class="hover:bg-[#4dabf7]/10 transition-colors">
+            <td class="p-2 border-r border-slate-800 text-[#8b9bb4]">${rec.id}</td>
+            <td class="p-2 border-r border-slate-800 whitespace-nowrap text-slate-300">${escapeHTML(rec.fechaRaw)}</td>
+            <td class="p-2 border-r border-slate-800 font-semibold text-[#38d9a9]">${escapeHTML(rec.Tipo_de_incidencia)}</td>
+            <td class="p-2 border-r border-slate-800 text-[#e2e8f0]">${escapeHTML(rec.Tipo_de_equipo)}</td>
+            <td class="p-2 border-r border-slate-800 font-bold text-[#4dabf7]">${escapeHTML(rec.Marca)}</td>
+            <td class="p-2 border-r border-slate-800 text-[#9775fa]">${escapeHTML(rec.Clases)}</td>
+            <td class="p-2 border-r border-slate-800">
+              <span class="border px-1.5 py-0.5 text-[10px] ${prioStyle}">${escapeHTML(rec.Prioridad)}</span>
+            </td>
+            <td class="p-2 border-r border-slate-800">${statusBadge}</td>
+            <td class="p-2 text-center">
+              <button onclick="inspectRecordXML(${rec.id})" class="crt-btn py-0.5 px-2 text-[10px]" style="border-color: #9775fa; color: #9775fa;">XML</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function changePage(delta) {
+      playClickSound(500, 'square', 0.03);
+      appState.currentPage += delta;
+      renderRecordsTable();
+    }
+
+    // =========================================================================
+    // 9. MODAL INSPECTOR XML, EXPORTACIÓN Y DESPLIEGUE GITHUB PAGES
+    // =========================================================================
+    function inspectRecordXML(recordId) {
+      playClickSound(680, 'triangle', 0.04);
+      const rec = appState.allRecords.find(r => r.id === recordId);
+      if (!rec) return;
+
+      document.getElementById('modal-title').textContent = `Inspector_Registro_${rec.id}.xml`;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="border border-[#e5a93b]/45 bg-[#101113] p-3 space-y-1.5">
+          <div><span class="text-[#8a7f6d]">Marca Calculada (Lógica Modelo):</span> <strong class="text-[#e5a93b]">${escapeHTML(rec.Marca)}</strong></div>
+          <div><span class="text-[#8a7f6d]">Estado de Integridad:</span> ${rec.discardReason ? `<strong class="text-[#f08a65]">${escapeHTML(rec.discardReason)}</strong>` : '<strong class="text-[#e5a93b]">Válido</strong>'}</div>
+          ${rec.Descripcion ? `<div><span class="text-[#8a7f6d]">Descripción:</span> ${escapeHTML(rec.Descripcion)}</div>` : ''}
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-[#e5a93b] mb-1 uppercase">Código Fuente XML del Nodo:</div>
+          <pre id="modal-raw-text" class="border border-[#e5a93b]/45 bg-[#0b0c0d] p-3 overflow-x-auto text-xs text-[#f4be52] leading-relaxed selectable-text">${escapeHTML(rec.rawXML)}</pre>
+        </div>
+      `;
+      document.getElementById('retro-modal').classList.remove('hidden');
+    }
+
+    function openHelpModal() {
+      playClickSound(600, 'triangle', 0.04);
+      document.getElementById('modal-title').textContent = 'Despliegue_GitHub_Pages.txt';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3 leading-relaxed">
+          <div class="font-bold text-[#e5a93b] text-sm">Instrucciones de publicación gratuita en GitHub Pages:</div>
+          <ol class="list-decimal pl-5 space-y-1.5 text-[#d9cbb2]">
+            <li>Guarda este código como un único archivo llamado <code class="text-[#f4be52] bg-[#1e2024] px-1">index.html</code>.</li>
+            <li>Crea un repositorio público en GitHub (por ejemplo: <code class="text-[#f4be52] bg-[#1e2024] px-1">analizador-incidencias-xml</code>).</li>
+            <li>Sube el archivo <code class="text-[#f4be52] bg-[#1e2024] px-1">index.html</code> a la raíz de la rama <code class="text-[#f4be52] bg-[#1e2024] px-1">main</code>.</li>
+            <li>Accede a <strong>Settings &rarr; Pages</strong>, selecciona la rama <strong>main / (root)</strong> y guarda los cambios.</li>
+            <li>En menos de un minuto tendrás tu enlace público activo en <code class="text-[#f4be52] bg-[#1e2024] px-1">https://tu-usuario.github.io/analizador-incidencias-xml/</code>.</li>
+          </ol>
+          <div class="border border-[#e5a93b]/40 bg-[#101113] p-2.5 text-[11px] text-[#8a7f6d]">
+            Privacidad garantizada: el análisis XML se ejecuta íntegramente en la memoria local de tu navegador sin enviar archivos a ningún servidor externo.
+          </div>
+        </div>
+      `;
+      document.getElementById('retro-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      playClickSound(400, 'square', 0.03);
+      document.getElementById('retro-modal').classList.add('hidden');
+    }
+
+    function copyModalContent() {
+      const pre = document.getElementById('modal-raw-text') || document.getElementById('modal-body');
+      const range = document.createRange();
+      range.selectNode(pre);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand('copy');
+      window.getSelection().removeAllRanges();
+      showStatus('[OK] Contenido copiado al portapapeles.');
+    }
+
+    // =========================================================================
+    // EXPORTACIÓN A "incidencas.json" CON DETECCIÓN DE EXISTENCIA (SOBRESCRIBIR / AÑADIR)
+    // =========================================================================
+    const JSON_TARGET_FILENAME = 'incidencas.json';
+    const JSON_STORAGE_KEY = 'nostalgia_xml_incidencas_json_store';
+
+    function buildFormattedIncidencasPayload(records) {
+      const cleanRecords = records.map(r => ({
+        ID: r.id,
+        Fecha: r.fechaRaw,
+        Tipo_de_incidencia: r.Tipo_de_incidencia,
+        Tipo_de_equipo: r.Tipo_de_equipo,
+        Marca: r.Marca,
+        Clases: r.Clases,
+        Prioridad: r.Prioridad,
+        Descripcion: r.Descripcion || '',
+        Estado: r.discardReason ? 'DESCARTADO' : 'VALIDO',
+        Motivo_descarte: r.discardReason || null
+      }));
+
+      // Resumen estadístico equivalente a la salida del programa
+      const buildCounter = (key) => {
+        const counts = {};
+        records.forEach(r => {
+          const val = r[key] || '(vacío)';
+          counts[val] = (counts[val] || 0) + 1;
+        });
+        return counts;
+      };
+
+      return {
+        archivo_origen: appState.filename,
+        fecha_exportacion: new Date().toISOString(),
+        resumen_auditoria: {
+          originales: appState.allRecords.length,
+          validas: appState.validRecords.length,
+          descartadas_fecha: appState.eliminatedByDate,
+          descartadas_info: appState.eliminatedByInfo,
+          exportadas_en_lote: cleanRecords.length
+        },
+        estadisticas: {
+          Tipo_de_incidencia: buildCounter('Tipo_de_incidencia'),
+          Tipo_de_equipo: buildCounter('Tipo_de_equipo'),
+          Clases: buildCounter('Clases'),
+          Prioridad: buildCounter('Prioridad'),
+          Marca: buildCounter('Marca')
+        },
+        incidencias: cleanRecords
+      };
+    }
+
+    function downloadJSONFile(payloadObj, filename) {
+      const jsonText = JSON.stringify(payloadObj, null, 2);
+      try {
+        localStorage.setItem(JSON_STORAGE_KEY, jsonText);
+      } catch (e) {
+        console.warn('No se pudo persistir en localStorage:', e);
+      }
+
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function executeJSONSave(mode, existingData = null) {
+      const newPayload = buildFormattedIncidencasPayload(appState.filteredRecords);
+
+      if (mode === 'APPEND' && existingData) {
+        const prevRecords = Array.isArray(existingData.incidencias)
+          ? existingData.incidencias
+          : (Array.isArray(existingData) ? existingData : []);
+
+        const mergedRecords = [...prevRecords, ...newPayload.incidencias];
+        const mergedPayload = {
+          ...newPayload,
+          modo_guardado: 'AÑADIDO (APPEND)',
+          total_acumulado: mergedRecords.length,
+          historial_lotes: [
+            ...(Array.isArray(existingData.historial_lotes) ? existingData.historial_lotes : []),
+            {
+              archivo_origen: appState.filename,
+              fecha: newPayload.fecha_exportacion,
+              registros_añadidos: newPayload.incidencias.length
+            }
+          ],
+          incidencias: mergedRecords
+        };
+
+        downloadJSONFile(mergedPayload, JSON_TARGET_FILENAME);
+        closeModal();
+        showStatus(`[OK] Añadidos ${newPayload.incidencias.length} registros a ${JSON_TARGET_FILENAME} (Total: ${mergedRecords.length}).`);
+      } else {
+        const overwritePayload = {
+          ...newPayload,
+          modo_guardado: 'SOBRESCRITO (OVERWRITE)',
+          total_acumulado: newPayload.incidencias.length
+        };
+        downloadJSONFile(overwritePayload, JSON_TARGET_FILENAME);
+        closeModal();
+        showStatus(`[OK] Archivo ${JSON_TARGET_FILENAME} guardado (${newPayload.incidencias.length} registros).`);
+      }
+    }
+
+    function openJSONExistsPrompt(existingData, sourceLabel = 'memoria local') {
+      playClickSound(640, 'triangle', 0.05);
+      const prevCount = Array.isArray(existingData.incidencias)
+        ? existingData.incidencias.length
+        : (Array.isArray(existingData) ? existingData.length : 0);
+      const prevDate = existingData.fecha_exportacion
+        ? new Date(existingData.fecha_exportacion).toLocaleString('es-ES')
+        : 'Desconocida';
+
+      document.getElementById('modal-title').textContent = `Confirmar_Escritura — ${JSON_TARGET_FILENAME}`;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3 leading-relaxed">
+          <div class="border border-[#f5a623] bg-[#f5a623]/10 p-3 space-y-1">
+            <div class="font-bold text-[#f5a623] text-xs uppercase">[AVISO DEL SISTEMA] El archivo "${JSON_TARGET_FILENAME}" ya existe</div>
+            <div class="text-[11px] text-[#cbd5e1]">
+              Se ha detectado una versión previa (${escapeHTML(sourceLabel)}) con <strong class="text-[#51cf66]">${prevCount}</strong> registros guardados el <span class="text-[#4dabf7]">${escapeHTML(prevDate)}</span>.
+            </div>
+          </div>
+
+          <p class="text-xs text-[#e2e8f0]">
+            ¿Qué acción deseas realizar con los <strong class="text-[#38d9a9]">${appState.filteredRecords.length}</strong> registros actuales?
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button id="btn-json-overwrite" class="crt-btn crt-btn-danger justify-center py-2.5">
+              <span>[1] SOBRESCRIBIR ARCHIVO</span>
+            </button>
+            <button id="btn-json-append" class="crt-btn is-active justify-center py-2.5">
+              <span>[2] AÑADIR AL EXISTENTE</span>
+            </button>
+          </div>
+
+          <div class="border border-slate-700/70 bg-[#091019] p-2.5 text-[11px] text-[#8b9bb4]">
+            <div>• <strong>Sobrescribir:</strong> Reemplaza por completo el contenido previo de <code>${JSON_TARGET_FILENAME}</code>.</div>
+            <div>• <strong>Añadir:</strong> Conserva los ${prevCount} registros anteriores y concatena los nuevos al final.</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-json-overwrite').onclick = () => executeJSONSave('OVERWRITE', existingData);
+      document.getElementById('btn-json-append').onclick = () => executeJSONSave('APPEND', existingData);
+      document.getElementById('retro-modal').classList.remove('hidden');
+    }
+
+    function exportData(format) {
+      playClickSound(720, 'square', 0.04);
+      const data = appState.filteredRecords;
+      if (data.length === 0) {
+        showStatus('[AVISO] No hay registros filtrados para exportar.');
+        return;
+      }
+
+      if (format === 'json') {
+        // Comprobamos si ya existe un "incidencas.json" previo en el almacenamiento local
+        const savedRaw = localStorage.getItem(JSON_STORAGE_KEY);
+        if (savedRaw) {
+          try {
+            const parsedExisting = JSON.parse(savedRaw);
+            openJSONExistsPrompt(parsedExisting, 'almacenamiento local del navegador');
+            return;
+          } catch (e) {
+            console.warn('JSON previo corrupto, creando nuevo archivo.');
+          }
+        }
+        // Si no existía previamente, lo crea directamente con su formato
+        executeJSONSave('OVERWRITE', null);
+        return;
+      }
+
+      // Exportación CSV clásica
+      const headers = ['ID', 'Fecha', 'Tipo_de_incidencia', 'Tipo_de_equipo', 'Marca', 'Clases', 'Prioridad', 'Descripcion'];
+      const rows = data.map(r =>
+        headers.map(h => {
+          const val = h === 'ID' ? r.id : (h === 'Fecha' ? r.fechaRaw : (r[h] || ''));
+          return `"${String(val).replace(/"/g, '""')}"`;
+        }).join(',')
+      );
+      const content = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'incidencias_filtradas.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus('[OK] Exportado archivo incidencias_filtradas.csv');
+    }
+
+    function triggerFileInput() {
+      playClickSound(550, 'square', 0.03);
+      document.getElementById('xml-file-input').click();
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) readXMLFile(file);
+    }
+
+    function readXMLFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => processXMLString(e.target.result, file.name);
+      reader.readAsText(file);
+    }
+
+    function loadDemoXML() {
+      processXMLString(DEMO_XML_STRING, 'incidencies_demo.xml');
+    }
+
+    // =========================================================================
+    // 10. CONTROLES FÍSICOS DEL CRT, 3D PARALLAX, RELOJ Y UTILIDADES
+    // =========================================================================
+    function toggleCRTPower() {
+      if (appState.crtPowered) {
+        shutdownCRTSequence();
+      } else {
+        runBootSequence(true);
+      }
+    }
+
+    function toggleParallax3D() {
+      appState.parallaxEnabled = !appState.parallaxEnabled;
+      document.getElementById('btn-toggle-3d').textContent = `3D: ${appState.parallaxEnabled ? 'ON' : 'OFF'}`;
+      if (!appState.parallaxEnabled) {
+        document.getElementById('crt-hardware-unit').style.transform = 'rotateX(0deg) rotateY(0deg)';
+      }
+      playClickSound(580, 'square', 0.035);
+    }
+
+    function toggleScanlines() {
+      appState.scanlinesEnabled = !appState.scanlinesEnabled;
+      document.getElementById('btn-toggle-scan').textContent = `SCAN: ${appState.scanlinesEnabled ? 'ON' : 'OFF'}`;
+      document.body.classList.toggle('scanlines-off', !appState.scanlinesEnabled);
+      playClickSound(580, 'square', 0.035);
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-label').textContent = soundEnabled ? 'ON' : 'OFF';
+      document.getElementById('sound-wave-path').style.opacity = soundEnabled ? '1' : '0.2';
+      if (soundEnabled) playClickSound(700, 'triangle', 0.04);
+    }
+
+    function showStatus(msg) {
+      const banner = document.getElementById('crt-status-banner');
+      document.getElementById('crt-status-text').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._statusTimer);
+      window._statusTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4200);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJSString(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function formatXMLPretty(xml) {
+      let formatted = '';
+      const reg = /(>)(<)(\/*)/g;
+      xml = xml.replace(reg, '$1\r\n$2$3');
+      let pad = 0;
+      xml.split('\r\n').forEach(node => {
+        let indent = 0;
+        if (node.match(/.+<\/\w[^>]*>$/)) {
+          indent = 0;
+        } else if (node.match(/^<\/\w/)) {
+          if (pad !== 0) pad -= 1;
+        } else if (node.match(/^<\w[^>]*[^\/]>.*$/)) {
+          indent = 1;
+        }
+        formatted += '  '.repeat(pad) + node + '\r\n';
+        pad += indent;
+      });
+      return formatted.trim();
+    }
+
+    // Parallax 3D suave del monitor y la habitación al mover el ratón
+    document.addEventListener('mousemove', e => {
+      if (!appState.parallaxEnabled || window.innerWidth < 768) return;
+      const unit = document.getElementById('crt-hardware-unit');
+      const room = document.getElementById('room-backdrop');
+      const xNorm = (e.clientX / window.innerWidth - 0.5) * 2;
+      const yNorm = (e.clientY / window.innerHeight - 0.5) * 2;
+
+      unit.style.transform = `rotateX(${(-yNorm * 1.4).toFixed(2)}deg) rotateY(${(xNorm * 1.8).toFixed(2)}deg)`;
+      room.style.transform = `translate3d(${(-xNorm * 10).toFixed(1)}px, ${(-yNorm * 8).toFixed(1)}px, 0)`;
+    });
+
+    // Drag & Drop en zona de unidad XML
+    const dropZone = document.getElementById('drop-zone');
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropZone.addEventListener(evtName, e => {
+        e.preventDefault();
+        dropZone.classList.add('drop-zone-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evtName => {
+      dropZone.addEventListener(evtName, e => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-zone-active');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      const file = e.dataTransfer.files[0];
+      if (file) readXMLFile(file);
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (isBooting) {
+          skipBootSequence();
+        } else {
+          closeModal();
+        }
+      }
+    });
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('os-clock').textContent = now.toLocaleTimeString('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    window.onload = () => {
+      loadDemoXML();
+      runBootSequence(false);
+    };
+  </script>
+</body>
+</html>
