@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#100d0b" />
+  <title>La Habitación — NostalgiaXML OS</title>
+  <link rel="stylesheet" href="game.css" />
+</head>
+<body>
+  <main id="viewport" aria-label="Videojuego en primera persona: una habitación con un PC">
+    <div id="world" aria-hidden="true"></div>
+    <div id="bodyRoot" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <div id="hud">
+      <div id="crosshair" aria-hidden="true"><span></span><span></span></div>
+
+      <div class="hud-card" id="objective">
+        <div class="hud-kicker">MAPA COMPLETO · 1 HABITACIÓN</div>
+        <div class="hud-title">Eres un hombre en una oficina.</div>
+        <div class="hud-subtitle">Lo único que puedes hacer es sentarte en el PC.</div>
+      </div>
+
+      <div class="hud-card minimap-card" aria-hidden="true">
+        <div class="hud-kicker">PLANO</div>
+        <div id="minimap">
+          <div class="map-desk"></div>
+          <div class="map-chair"></div>
+          <div id="mapPlayer"></div>
+        </div>
+      </div>
+
+      <div id="controls">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar</span>
+        <span><kbd>RATÓN</kbd> mirar</span>
+        <span><kbd>E</kbd> sentarse</span>
+      </div>
+
+      <div id="interactPrompt" hidden>
+        <span class="prompt-key">E</span>
+        <span id="promptText">SENTARSE EN EL PC</span>
+      </div>
+    </div>
+
+    <section id="startScreen" class="menu-screen">
+      <div class="menu-panel">
+        <div class="man-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 80" role="img">
+            <circle cx="32" cy="13" r="10" fill="#d9a27f"/>
+            <path d="M17 29 Q32 22 47 29 L52 56 L12 56 Z" fill="#335a70"/>
+            <path d="M18 54 L15 78 M46 54 L49 78" stroke="#263746" stroke-width="10" stroke-linecap="round"/>
+            <path d="M13 31 L6 58 M51 31 L58 58" stroke="#d9a27f" stroke-width="8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="eyebrow">VIDEOJUEGO EN PRIMERA PERSONA · 3D</p>
+        <h1>LA HABITACIÓN</h1>
+        <p class="menu-lead">Eres un hombre. La habitación es el mapa entero. No hay puertas, ni misiones, ni otros objetos con los que interactuar.</p>
+        <p class="menu-task">Acércate al escritorio, mira al PC y pulsa <kbd>E</kbd> para sentarte. Entonces se encenderá la pantalla con <strong>NostalgiaXML OS</strong>.</p>
+        <button id="startButton" class="primary-button" type="button">ENTRAR EN LA HABITACIÓN</button>
+        <div class="menu-controls">WASD / flechas · ratón · E · ESC</div>
+      </div>
+    </section>
+
+    <aside id="resumePanel" hidden>
+      <span id="resumeText">Haz clic para volver a capturar el ratón.</span>
+      <button id="resumeButton" type="button">CONTINUAR</button>
+    </aside>
+
+    <section id="pcOverlay" hidden aria-label="Pantalla del PC con el programa HTML">
+      <iframe id="pcFrame" title="NostalgiaXML OS, analizador de incidencias" src="about:blank"></iframe>
+      <div class="pc-overlay-ui">
+        <div class="pc-tag">PC ENCENDIDO · NOSTALGIAXML OS</div>
+        <button id="standButton" type="button" title="Levantarse del PC">
+          <span class="button-icon">↩</span> LEVANTARSE <kbd>ESC</kbd>
+        </button>
+      </div>
+      <div class="pc-overlay-foot">Usa el programa con el ratón. Pulsa ESC o «Levantarse» para volver a la habitación.</div>
+    </section>
+
+    <div id="transitionFade" aria-hidden="true"></div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

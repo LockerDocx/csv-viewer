@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NostalgiaXML OS — Terminal CRT de Análisis XML</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="vendor/tailwind-fallback.css">
+  <script>
+    // Modo embebido usado por el PC del videojuego: la aplicación sigue siendo
+    // exactamente el mismo HTML, pero ocupa la pantalla CRT completa y ESC
+    // devuelve el control a la habitación.
+    (function () {
+      if (new URLSearchParams(location.search).get('pc') !== '1') return;
+      document.documentElement.classList.add('pc-embedded');
+      window.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || event.repeat || window.parent === window) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.parent.postMessage({ type: 'nostalgiaxml-os:stand-up' }, '*');
+      }, true);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -718,6 +734,85 @@
       background: rgba(56, 217, 169, 0.16) !important;
       border-style: dashed !important;
       border-color: var(--cyan) !important;
+    }
+
+    /* =======================================================================
+       MODO PC: cuando este mismo HTML se abre dentro del monitor del juego
+       ======================================================================= */
+    html.pc-embedded,
+    html.pc-embedded body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #070b12;
+    }
+
+    html.pc-embedded body {
+      display: block;
+    }
+
+    html.pc-embedded #room-backdrop,
+    html.pc-embedded #venetian-blinds-shadow,
+    html.pc-embedded #desk-surface,
+    html.pc-embedded #vintage-pc-tower,
+    html.pc-embedded .crt-bottom-chin,
+    html.pc-embedded .crt-pedestal,
+    html.pc-embedded .crt-pedestal-base {
+      display: none !important;
+    }
+
+    html.pc-embedded #crt-perspective-stage {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      padding: 0;
+      margin: 0;
+      perspective: none;
+      display: block;
+    }
+
+    html.pc-embedded #crt-hardware-unit {
+      width: 100%;
+      height: 100%;
+      transform: none !important;
+      transition: none !important;
+    }
+
+    html.pc-embedded .crt-casing {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: clamp(5px, 1vh, 12px);
+      border: 0;
+      border-radius: 0;
+      background: #171410;
+      box-shadow: none;
+    }
+
+    html.pc-embedded .crt-inner-bezel {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      padding: clamp(4px, 1vh, 10px);
+      border: 0;
+      border-radius: 0;
+      background: #22201b;
+      box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.9);
+    }
+
+    html.pc-embedded .crt-glass-screen {
+      flex: 1;
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      border: 0;
+      border-radius: 7px;
+      box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.95);
     }
   </style>
 </head>
