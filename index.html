@@ -3,84 +3,461 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#100d0b" />
-  <title>La Habitación — NostalgiaXML OS</title>
-  <link rel="stylesheet" href="game.css" />
+  <title>La Habitación — Simulador 3D en primera persona</title>
+  <style>
+    :root {
+      --amber: #f5a623;
+      --amber-bright: #ffc457;
+      --ink: #0b0908;
+      --paper: #f3e9d2;
+      --muted: #b8ab93;
+      --green: #51cf66;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+    }
+
+    button { font: inherit; }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      background: #17120e;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ---------- HUD ---------- */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      text-shadow: 0 2px 4px #000;
+    }
+
+    .hud-card {
+      position: absolute;
+      border: 1px solid rgba(245, 166, 35, 0.38);
+      background: rgba(12, 9, 7, 0.58);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(5px);
+      padding: 10px 13px;
+      letter-spacing: 0.06em;
+    }
+
+    #hud-location {
+      top: 20px;
+      left: 20px;
+      font-size: 11px;
+      line-height: 1.65;
+    }
+
+    #hud-location strong {
+      display: block;
+      color: var(--amber-bright);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 9px var(--green);
+      vertical-align: 1px;
+    }
+
+    #hud-controls {
+      left: 20px;
+      bottom: 20px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.8;
+    }
+
+    #hud-controls b { color: var(--paper); font-weight: 500; }
+
+    #hud-objective {
+      top: 20px;
+      right: 20px;
+      max-width: 270px;
+      color: #d8cbb4;
+      font-size: 10px;
+      line-height: 1.6;
+      text-align: right;
+    }
+
+    #hud-objective span {
+      color: var(--amber);
+      letter-spacing: 0.14em;
+    }
+
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 22px;
+      height: 22px;
+      margin: -11px 0 0 -11px;
+      transition: filter 0.15s ease;
+    }
+
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 248, 230, 0.9);
+      box-shadow: 0 0 3px #000, 0 0 6px #000;
+      transition: background 0.15s ease;
+    }
+
+    #crosshair::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+    #crosshair::after { left: 3px; top: 10px; width: 16px; height: 2px; }
+
+    #crosshair.is-near::before, #crosshair.is-near::after {
+      background: var(--amber-bright);
+    }
+
+    #crosshair.is-near { filter: drop-shadow(0 0 5px rgba(245, 166, 35, 0.9)); }
+
+    #interaction-prompt {
+      position: absolute;
+      left: 50%;
+      bottom: 15%;
+      transform: translateX(-50%);
+      min-width: 290px;
+      padding: 13px 22px;
+      border: 1px solid var(--amber);
+      background: rgba(13, 10, 7, 0.86);
+      box-shadow: 0 8px 35px rgba(0, 0, 0, 0.55), inset 0 0 22px rgba(245, 166, 35, 0.06);
+      color: #f7e8c8;
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      animation: promptIn 0.2s ease-out;
+    }
+
+    #interaction-prompt kbd {
+      display: inline-block;
+      margin-right: 10px;
+      padding: 2px 8px;
+      border: 1px solid var(--amber-bright);
+      background: var(--amber);
+      color: #171008;
+      font: bold 13px/1.4 inherit;
+      box-shadow: 0 2px 0 #9c6812;
+    }
+
+    @keyframes promptIn {
+      from { opacity: 0; transform: translate(-50%, 8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* ---------- Pantallas de entrada y pausa ---------- */
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(ellipse at 50% 40%, rgba(32, 24, 17, 0.36) 0%, rgba(7, 5, 4, 0.88) 100%);
+    }
+
+    .menu-panel {
+      width: min(650px, 100%);
+      border: 1px solid rgba(245, 166, 35, 0.65);
+      background: linear-gradient(145deg, rgba(27, 21, 16, 0.96), rgba(12, 9, 7, 0.97));
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75), inset 0 0 60px rgba(245, 166, 35, 0.025);
+      padding: 36px 38px 30px;
+      position: relative;
+    }
+
+    .menu-panel::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1px solid rgba(245, 166, 35, 0.12);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      color: var(--amber);
+      font-size: 10px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      margin-bottom: 13px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #fff4dc;
+      font-size: clamp(32px, 7vw, 55px);
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+      font-weight: 500;
+    }
+
+    h1 span { color: var(--amber); }
+
+    .subtitle {
+      margin: 17px 0 23px;
+      color: #c8bba4;
+      font-size: 12px;
+      line-height: 1.8;
+      max-width: 520px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px 22px;
+      margin: 0 0 26px;
+      padding: 17px 0;
+      border-top: 1px solid rgba(245, 166, 35, 0.2);
+      border-bottom: 1px solid rgba(245, 166, 35, 0.2);
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: #bfb19a;
+      font-size: 11px;
+    }
+
+    .control-item kbd {
+      min-width: 67px;
+      padding: 4px 7px;
+      border: 1px solid #66563e;
+      background: #211a13;
+      color: #ffe3a3;
+      text-align: center;
+      font: 10px inherit;
+      box-shadow: 0 2px 0 #080604;
+    }
+
+    .menu-actions { display: flex; flex-wrap: wrap; gap: 11px; align-items: center; }
+
+    .btn-primary, .btn-secondary, #stand-button {
+      border: 0;
+      cursor: pointer;
+      letter-spacing: 0.09em;
+      transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-primary {
+      padding: 14px 23px;
+      background: var(--amber);
+      color: #181108;
+      font-weight: 700;
+      font-size: 12px;
+      box-shadow: 0 4px 0 #966312, 0 9px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-primary:hover { background: var(--amber-bright); }
+    .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #966312; }
+
+    .btn-secondary {
+      padding: 12px 15px;
+      border: 1px solid #5e503d;
+      background: transparent;
+      color: #b9ab92;
+      font-size: 10px;
+    }
+
+    .btn-secondary:hover { border-color: var(--amber); color: #ffe3a3; }
+
+    .fine-print {
+      margin: 20px 0 0;
+      color: #766b59;
+      font-size: 9px;
+      line-height: 1.7;
+      letter-spacing: 0.04em;
+    }
+
+    #pause-screen .menu-panel { width: min(440px, 100%); text-align: center; }
+    #pause-screen h2 { color: #fff0d2; font-size: 25px; font-weight: 500; margin: 0 0 12px; }
+    #pause-screen p { color: #b8a98f; font-size: 11px; line-height: 1.7; margin: 0 0 23px; }
+
+    /* ---------- Programa del PC ---------- */
+    #pc-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      background: #080b10;
+    }
+
+    #pc-topbar {
+      height: 40px;
+      flex: 0 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 12px 0 17px;
+      border-bottom: 1px solid #3c3122;
+      background: #100d0a;
+      color: #a99a80;
+      font-size: 10px;
+      letter-spacing: 0.09em;
+    }
+
+    #pc-topbar strong { color: var(--amber-bright); font-weight: 500; }
+
+    #stand-button {
+      padding: 7px 12px;
+      border: 1px solid #75603d;
+      background: #211a12;
+      color: #ffe2a6;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    #stand-button:hover { background: var(--amber); border-color: var(--amber); color: #171008; }
+
+    #pc-frame {
+      display: block;
+      width: 100%;
+      flex: 1;
+      border: 0;
+      background: #2b231d;
+    }
+
+    /* Fundido de la transición sentarse / levantarse */
+    #fade {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #050403;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #webgl-error {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      place-items: center;
+      padding: 30px;
+      background: #100d0a;
+      color: #f3e9d2;
+      text-align: center;
+      line-height: 1.8;
+      font-size: 13px;
+    }
+
+    #webgl-error a { color: var(--amber-bright); }
+
+    @media (max-width: 650px) {
+      .menu-panel { padding: 28px 24px 24px; }
+      .controls-grid { grid-template-columns: 1fr; }
+      #hud-objective { display: none; }
+      #hud-controls { right: 20px; font-size: 9px; }
+      #pc-topbar .pc-session-label { display: none; }
+    }
+  </style>
 </head>
 <body>
-  <main id="viewport" aria-label="Videojuego en primera persona: una habitación con un PC">
-    <div id="world" aria-hidden="true"></div>
-    <div id="bodyRoot" aria-hidden="true"></div>
-    <div class="vignette" aria-hidden="true"></div>
-    <div class="film-grain" aria-hidden="true"></div>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Habitación 3D en primera persona"></canvas>
 
-    <div id="hud">
-      <div id="crosshair" aria-hidden="true"><span></span><span></span></div>
-
-      <div class="hud-card" id="objective">
-        <div class="hud-kicker">MAPA COMPLETO · 1 HABITACIÓN</div>
-        <div class="hud-title">Eres un hombre en una oficina.</div>
-        <div class="hud-subtitle">Lo único que puedes hacer es sentarte en el PC.</div>
+    <div id="hud" class="hidden">
+      <div id="hud-location" class="hud-card">
+        <strong>LA HABITACIÓN</strong>
+        <span class="status-dot"></span>PLANTA BAJA · 01
       </div>
-
-      <div class="hud-card minimap-card" aria-hidden="true">
-        <div class="hud-kicker">PLANO</div>
-        <div id="minimap">
-          <div class="map-desk"></div>
-          <div class="map-chair"></div>
-          <div id="mapPlayer"></div>
-        </div>
+      <div id="hud-objective" class="hud-card">
+        <span>TU ÚNICO PLAN</span><br />
+        Acércate a la silla y siéntate frente al PC.
       </div>
-
-      <div id="controls">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar</span>
-        <span><kbd>RATÓN</kbd> mirar</span>
-        <span><kbd>E</kbd> sentarse</span>
+      <div id="hud-controls" class="hud-card">
+        <b>W A S D</b> caminar &nbsp;·&nbsp; <b>RATÓN</b> mirar<br />
+        <b>SHIFT</b> correr &nbsp;·&nbsp; <b>E</b> sentarse &nbsp;·&nbsp; <b>ESC</b> pausa
       </div>
-
-      <div id="interactPrompt" hidden>
-        <span class="prompt-key">E</span>
-        <span id="promptText">SENTARSE EN EL PC</span>
+      <div id="crosshair"></div>
+      <div id="interaction-prompt" class="hidden">
+        <kbd>E</kbd> SENTARSE FRENTE AL PC
       </div>
     </div>
 
-    <section id="startScreen" class="menu-screen">
-      <div class="menu-panel">
-        <div class="man-icon" aria-hidden="true">
-          <svg viewBox="0 0 64 80" role="img">
-            <circle cx="32" cy="13" r="10" fill="#d9a27f"/>
-            <path d="M17 29 Q32 22 47 29 L52 56 L12 56 Z" fill="#335a70"/>
-            <path d="M18 54 L15 78 M46 54 L49 78" stroke="#263746" stroke-width="10" stroke-linecap="round"/>
-            <path d="M13 31 L6 58 M51 31 L58 58" stroke="#d9a27f" stroke-width="8" stroke-linecap="round"/>
-          </svg>
+    <div id="start-screen" class="screen">
+      <section class="menu-panel" aria-labelledby="game-title">
+        <div class="eyebrow">Simulador 3D · Primera persona</div>
+        <h1 id="game-title">LA<br /><span>HABITACIÓN</span></h1>
+        <p class="subtitle">
+          Eres un hombre encerrado en una tarde cualquiera. Cuatro paredes,
+          una silla y un viejo ordenador. El mapa entero es esta habitación;
+          lo único que puedes hacer es sentarte en el PC.
+        </p>
+        <div class="controls-grid">
+          <div class="control-item"><kbd>W A S D</kbd><span>Caminar por la habitación</span></div>
+          <div class="control-item"><kbd>RATÓN</kbd><span>Mirar a tu alrededor</span></div>
+          <div class="control-item"><kbd>SHIFT</kbd><span>Caminar más deprisa</span></div>
+          <div class="control-item"><kbd>E</kbd><span>Sentarte cuando estés cerca</span></div>
         </div>
-        <p class="eyebrow">VIDEOJUEGO EN PRIMERA PERSONA · 3D</p>
-        <h1>LA HABITACIÓN</h1>
-        <p class="menu-lead">Eres un hombre. La habitación es el mapa entero. No hay puertas, ni misiones, ni otros objetos con los que interactuar.</p>
-        <p class="menu-task">Acércate al escritorio, mira al PC y pulsa <kbd>E</kbd> para sentarte. Entonces se encenderá la pantalla con <strong>NostalgiaXML OS</strong>.</p>
-        <button id="startButton" class="primary-button" type="button">ENTRAR EN LA HABITACIÓN</button>
-        <div class="menu-controls">WASD / flechas · ratón · E · ESC</div>
-      </div>
-    </section>
+        <div class="menu-actions">
+          <button id="start-button" class="btn-primary" type="button">ENTRAR EN LA HABITACIÓN</button>
+          <button id="direct-pc-button" class="btn-secondary" type="button">Usar solo el PC</button>
+        </div>
+        <p class="fine-print">
+          Al entrar se captura el ratón. Pulsa ESC para hacer una pausa.<br />
+          Experiencia de escritorio · WebGL sin descargas ni librerías externas.
+        </p>
+      </section>
+    </div>
 
-    <aside id="resumePanel" hidden>
-      <span id="resumeText">Haz clic para volver a capturar el ratón.</span>
-      <button id="resumeButton" type="button">CONTINUAR</button>
-    </aside>
+    <div id="pause-screen" class="screen hidden">
+      <section class="menu-panel">
+        <div class="eyebrow">El tiempo se ha detenido</div>
+        <h2>PAUSA</h2>
+        <p>La habitación sigue ahí. Vuelve cuando quieras.</p>
+        <button id="resume-button" class="btn-primary" type="button">VOLVER A LA HABITACIÓN</button>
+      </section>
+    </div>
+  </div>
 
-    <section id="pcOverlay" hidden aria-label="Pantalla del PC con el programa HTML">
-      <iframe id="pcFrame" title="NostalgiaXML OS, analizador de incidencias" src="about:blank"></iframe>
-      <div class="pc-overlay-ui">
-        <div class="pc-tag">PC ENCENDIDO · NOSTALGIAXML OS</div>
-        <button id="standButton" type="button" title="Levantarse del PC">
-          <span class="button-icon">↩</span> LEVANTARSE <kbd>ESC</kbd>
-        </button>
-      </div>
-      <div class="pc-overlay-foot">Usa el programa con el ratón. Pulsa ESC o «Levantarse» para volver a la habitación.</div>
-    </section>
+  <div id="pc-overlay" class="hidden" aria-label="Pantalla del ordenador">
+    <div id="pc-topbar">
+      <div><strong>NOSTALGIAXML OS</strong> <span class="pc-session-label">· SESIÓN FRENTE AL PC</span></div>
+      <button id="stand-button" type="button">↩ LEVANTARSE DEL PC [F]</button>
+    </div>
+    <iframe id="pc-frame" title="NostalgiaXML OS — Analizador de incidencias"></iframe>
+  </div>
 
-    <div id="transitionFade" aria-hidden="true"></div>
-  </main>
+  <div id="fade"></div>
+  <div id="webgl-error">
+    <div>
+      Tu navegador no pudo iniciar WebGL.<br />
+      Puedes abrir directamente el programa del ordenador aquí:
+      <a href="nostalgiaxml_os_analizador_de_incidencias(1).html">NostalgiaXML OS</a>.
+    </div>
+  </div>
 
   <script src="game.js"></script>
 </body>

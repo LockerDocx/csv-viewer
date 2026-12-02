@@ -1,40 +1,44 @@
-# La Habitación — NostalgiaXML OS
+# La Habitación
 
-Videojuego en primera persona realizado con CSS 3D y JavaScript, sin dependencias externas. El mapa completo es una única habitación cerrada. El jugador es un hombre del que se ven el cuerpo, los brazos y las manos en primera persona; puede caminar por la habitación con colisiones, mirar con el ratón y **la única interacción del juego es sentarse en el PC**.
+Videojuego en primera persona y 3D ambientado por completo en una habitación.
+No hay misiones, enemigos ni más mapa: puedes caminar, mirar a tu alrededor y,
+cuando estés junto a la silla, sentarte frente al PC.
 
-Al sentarse, la cámara se acerca a la silla y se abre a pantalla completa el programa del HTML original, `nostalgiaxml_os_analizador_de_incidencias(1).html`, en modo embebido. El programa conserva su arranque BIOS/CRT, filtros, tablas, exportación y sonidos.
+Al sentarte se abre la pantalla del ordenador con el programa original
+**NostalgiaXML OS — Analizador de incidencias**.
 
-## Ejecutar
+## Cómo jugar
 
-Se recomienda servir la carpeta con un servidor estático para que el iframe y el bloqueo de puntero funcionen igual en todos los navegadores:
+Abre `index.html` en un navegador de escritorio con WebGL. Para evitar
+restricciones de los navegadores al cargar el programa en un `iframe`, también
+puedes servir la carpeta con un servidor local:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Después abre `http://localhost:8000/`.
+Después visita <http://localhost:8000/>.
 
-También se puede abrir `index.html` directamente, aunque algunos navegadores restringen `pointer lock` o los iframes bajo `file://`.
+- **W A S D** o flechas: caminar.
+- **Ratón**: mirar en primera persona (se captura al entrar).
+- **Shift**: correr.
+- **E** o **Enter**: sentarse cuando aparece el aviso junto a la silla.
+- **F**: levantarse del PC y volver a la habitación.
+- **Esc**: pausa mientras caminas.
 
-## Controles
+Dentro del programa también hay un botón **LEVANTARSE DEL PC [F]**.
+El botón **Usar solo el PC** permite acceder directamente al programa sin
+recorrer la habitación.
 
-| Acción | Control |
-| --- | --- |
-| Empezar / capturar ratón | Clic en **ENTRAR EN LA HABITACIÓN** |
-| Caminar | `WASD` o flechas |
-| Mirar | Ratón (o arrastrar si no hay bloqueo de puntero) |
-| Sentarse en el PC | Acercarse a la silla, mirar al monitor y pulsar `E` |
-| Levantarse del PC | `ESC` o el botón **LEVANTARSE** |
-| Volver a capturar el ratón | Clic en **CONTINUAR** |
+## Estructura
 
-No hay salto, inventario, puertas ni otros objetos interactivos: todo el mapa es la habitación y toda la interacción es el PC.
+- `index.html`: menú, HUD, pausa y pantalla del ordenador.
+- `game.js`: pequeño motor WebGL propio (sin librerías ni recursos externos),
+  geometría y texturas procedurales, colisiones, movimiento, cámara en primera
+  persona y transición sentarse/levantarse.
+- `nostalgiaxml_os_analizador_de_incidencias(1).html`: programa original que se
+  ejecuta dentro del monitor al sentarse; se conserva sin modificaciones.
 
-## Archivos
-
-- `index.html`: escena, HUD, menú y marco de la pantalla del PC.
-- `game.css`: materiales 3D, habitación, cuerpo en primera persona e interfaz.
-- `game.js`: motor de cámara CSS 3D, colisiones, movimiento, interacción y transición al PC.
-- `nostalgiaxml_os_analizador_de_incidencias(1).html`: programa CRT original, con un modo `?pc=1` añadido para ocupar la pantalla del monitor y enviar `ESC` al juego.
-- `vendor/tailwind-fallback.css`: copia local y ligera de las utilidades Tailwind que usa el HTML original, para que el programa funcione sin conexión si el CDN no está disponible. Si el CDN sí carga, sus estilos siguen teniendo prioridad.
-
-El HTML original también sigue funcionando de forma independiente al abrirlo sin `?pc=1`.
+El juego funciona sin conexión una vez cargados los archivos. El documento del
+PC conserva sus propias dependencias externas (Tailwind y fuentes), tal como
+estaban en el HTML original.
