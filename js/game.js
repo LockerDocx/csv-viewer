@@ -15,6 +15,7 @@ class RetroGame {
     this.startScreen = document.getElementById('start-screen');
     this.startBtn = document.getElementById('start-btn');
     this.muteBtn = document.getElementById('mute-btn');
+    this.roomName = document.getElementById('room-name');
 
     this.scene = null;
     this.camera = null;
@@ -72,7 +73,7 @@ class RetroGame {
     this.room = roomBuilder.build();
 
     // 4. Setup First Person Player
-    this.player = new FPSPlayer(this.camera, this.canvas, this.room.colliders, this.room.chair);
+    this.player = new FPSPlayer(this.camera, this.canvas, this.room.colliders, this.room.chair, this.room.bed, this.room.interactions);
     this.scene.add(this.camera);
 
     // 5. Connect Sitting/Standing Callbacks
@@ -94,6 +95,7 @@ class RetroGame {
     this.startBtn.addEventListener('click', () => {
       this.startScreen.classList.add('hidden');
       this.isStarted = true;
+      this.player.enabled = true;
       window.RetroAudio.init();
       this.canvas.requestPointerLock();
     });
@@ -118,7 +120,8 @@ class RetroGame {
         if (iframeWin && !iframeWin._retroKeyHooked) {
           iframeWin._retroKeyHooked = true;
           iframeWin.addEventListener('keydown', (e) => {
-            if (e.code === 'Escape' || e.code === 'KeyQ') {
+            const editing = e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+            if (e.code === 'Escape' || (e.code === 'KeyQ' && !editing)) {
               this.player.startStanding();
             }
           });
@@ -157,6 +160,7 @@ class RetroGame {
   handleStandUp() {
     // Hide PC Overlay
     this.pcOverlay.classList.remove('active');
+    this.canvas.focus();
     setTimeout(() => {
       this.pcOverlay.classList.add('hidden');
     }, 350);
@@ -193,17 +197,21 @@ class RetroGame {
     // Update Player & Room
     if (this.player) {
       this.player.update(delta);
+      const { x, z } = this.player.position;
+      const area = z < 2.8 ? 'Dormitorio' : z < 4.6 ? 'Recibidor' : z < 8.2 ? 'Salón' : x > 3.4 ? 'Baño' : 'Cocina';
+      if (this.roomName.textContent !== area) this.roomName.textContent = area;
 
-      // Update sitting prompt & crosshair
-      if (this.player.state === 'STANDING') {
-        if (this.player.canSit) {
-          this.sitPrompt.classList.remove('hidden');
-          this.hudCrosshair.classList.add('active-target');
-        } else {
-          this.sitPrompt.classList.add('hidden');
-          this.hudCrosshair.classList.remove('active-target');
-        }
+      // Show the action the player is looking at, or the bed exit controls.
+      const target = this.player.state === 'STANDING' && this.player.target;
+      const lying = this.player.state === 'LYING';
+      if (this.isStarted && (target || lying)) {
+        this.sitPrompt.querySelector('.prompt-text').textContent = lying ? 'Levantarse de la cama' : target.label();
+        this.sitPrompt.querySelector('.prompt-sub').textContent = lying ? 'Pulsa E, Q o ESC para levantarte' : 'Pulsa E o haz clic para interactuar';
+        this.sitPrompt.classList.remove('hidden');
+      } else {
+        this.sitPrompt.classList.add('hidden');
       }
+      this.hudCrosshair.classList.toggle('active-target', Boolean(target));
     }
 
     if (this.room) {

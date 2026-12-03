@@ -4,11 +4,15 @@
  * visible male arms and body ("eres un hombre"), and sitting/standing transitions.
  */
 class FPSPlayer {
-  constructor(camera, domElement, colliders, chair) {
+  constructor(camera, domElement, colliders, chair, bed, interactions) {
     this.camera = camera;
     this.domElement = domElement;
     this.colliders = colliders;
     this.chair = chair;
+    this.bed = bed;
+    this.interactions = interactions;
+    this.target = null;
+    this.enabled = false;
 
     // Movement speeds
     this.walkSpeed = 2.4;
@@ -51,6 +55,9 @@ class FPSPlayer {
     this.transEndYaw = 0;
     this.transStartPitch = 0;
     this.transEndPitch = 0;
+    this.returnPosition = new THREE.Vector3();
+    this.returnYaw = 0;
+    this.returnPitch = 0;
 
     // Callbacks
     this.onSitDown = null;
@@ -153,13 +160,15 @@ class FPSPlayer {
     // Keyboard input
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
+    window.addEventListener('blur', () => this.clearMovement());
 
     // Pointer Lock
     this.domElement.addEventListener('click', () => {
-      if (this.state === 'STANDING' && !this.isLocked) {
+      if (!this.enabled) return;
+      if ((this.state === 'STANDING' || this.state === 'LYING') && !this.isLocked) {
         this.domElement.requestPointerLock();
-      } else if (this.state === 'STANDING' && this.isLocked && this.canSit) {
-        this.startSitting();
+      } else if (this.state === 'STANDING' && this.isLocked && this.target) {
+        this.target.action();
       }
     });
 
@@ -169,7 +178,7 @@ class FPSPlayer {
 
     // Mouse look
     document.addEventListener('mousemove', (e) => {
-      if (!this.isLocked || this.state !== 'STANDING') return;
+      if (!this.isLocked || (this.state !== 'STANDING' && this.state !== 'LYING')) return;
 
       const sensitivity = 0.0022;
       this.yaw -= e.movementX * sensitivity;
@@ -182,6 +191,7 @@ class FPSPlayer {
   }
 
   onKeyDown(e) {
+    if (!this.enabled) return;
     if (this.state === 'STANDING') {
       switch (e.code) {
         case 'KeyW':
@@ -202,11 +212,11 @@ class FPSPlayer {
         case 'KeyE':
         case 'KeyF':
         case 'Enter':
-          if (this.canSit) {
-            this.startSitting();
-          }
+          if (!e.repeat && this.target) this.target.action();
           break;
       }
+    } else if (this.state === 'LYING') {
+      if (!e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape')) this.getOutOfBed();
     } else if (this.state === 'SEATED') {
       // ESC or Q to stand up
       if (e.code === 'Escape' || e.code === 'KeyQ') {
@@ -235,11 +245,17 @@ class FPSPlayer {
     }
   }
 
+  clearMovement() {
+    Object.keys(this.keys).forEach(key => { this.keys[key] = false; });
+    this.velocity.set(0, 0, 0);
+  }
+
   // =========================================================================
-  // SITTING & STANDING TRANSITIONS
+  // SITTING, RESTING & STANDING TRANSITIONS
   // =========================================================================
   startSitting() {
     if (this.state !== 'STANDING') return;
+    this.clearMovement();
     this.state = 'SITTING_DOWN';
     this.transTime = 0;
     this.transDuration = 1.1;
@@ -249,7 +265,7 @@ class FPSPlayer {
 
     this.transStartYaw = this.yaw;
     // Target yaw: facing directly towards CRT monitor (z = -2.25)
-    this.transEndYaw = Math.PI; // Face north
+    this.transEndYaw = 0; // The monitor is on the north (-Z) wall.
     // Normalize angular difference for shortest rotation
     let dy = this.transEndYaw - this.transStartYaw;
     while (dy < -Math.PI) dy += Math.PI * 2;
@@ -278,9 +294,62 @@ class FPSPlayer {
     this.transEndPitch = 0;
 
     window.RetroAudio.playChairSound();
+    window.RetroAudio.playPcOffSound();
 
     if (this.onStandUp) {
       this.onStandUp();
+    }
+  }
+
+  lieDown() {
+    if (this.state !== 'STANDING') return;
+    this.returnPosition.copy(this.position);
+    this.returnYaw = this.yaw;
+    this.returnPitch = this.pitch;
+    this.clearMovement();
+    this.state = 'LYING_DOWN';
+    this.transTime = 0;
+    this.transDuration = 1.2;
+    this.transStartPos.copy(this.position);
+    this.transEndPos.copy(this.bed.lieCameraPos);
+    this.transStartYaw = this.yaw;
+    this.transEndYaw = this.yaw;
+    this.transStartPitch = this.pitch;
+    this.transEndPitch = 1.25;
+    this.armsGroup.visible = false;
+    this.bodyGroup.visible = false;
+    window.RetroAudio.playChairSound();
+  }
+
+  getOutOfBed() {
+    if (this.state !== 'LYING') return;
+    this.state = 'GETTING_UP';
+    this.transTime = 0;
+    this.transDuration = 1.0;
+    this.transStartPos.copy(this.position);
+    this.transEndPos.copy(this.returnPosition);
+    this.transStartYaw = this.yaw;
+    this.transEndYaw = this.returnYaw;
+    this.transStartPitch = this.pitch;
+    this.transEndPitch = this.returnPitch;
+    window.RetroAudio.playChairSound();
+  }
+
+  updateBedTransition(delta) {
+    this.transTime += delta;
+    const t = Math.min(1, this.transTime / this.transDuration);
+    const ease = t * t * (3 - 2 * t);
+    this.position.lerpVectors(this.transStartPos, this.transEndPos, ease);
+    this.yaw = THREE.MathUtils.lerp(this.transStartYaw, this.transEndYaw, ease);
+    this.pitch = THREE.MathUtils.lerp(this.transStartPitch, this.transEndPitch, ease);
+    if (t === 1) {
+      if (this.state === 'LYING_DOWN') {
+        this.state = 'LYING';
+      } else {
+        this.state = 'STANDING';
+        this.armsGroup.visible = true;
+        this.bodyGroup.visible = true;
+      }
     }
   }
 
@@ -290,7 +359,9 @@ class FPSPlayer {
   update(delta) {
     if (this.state === 'STANDING') {
       this.updateMovement(delta);
-      this.checkSittingProximity();
+      this.checkInteraction();
+    } else if (this.state === 'LYING_DOWN' || this.state === 'GETTING_UP') {
+      this.updateBedTransition(delta);
     } else if (this.state === 'SITTING_DOWN') {
       this.updateSittingTransition(delta);
     } else if (this.state === 'SEATED') {
@@ -382,21 +453,52 @@ class FPSPlayer {
     return false;
   }
 
-  checkSittingProximity() {
-    const chairPos = this.chair.position;
-    const dist = this.position.distanceTo(chairPos);
+  checkInteraction() {
+    const targets = [
+      { position: this.chair.position, range: 1.55, label: () => 'Sentarse en el PC', action: () => this.startSitting() },
+      { position: this.bed.position, range: 1.65, label: () => 'Tumbarse en la cama', action: () => this.lieDown() },
+      ...this.interactions
+    ];
+    const lookX = -Math.sin(this.yaw), lookZ = -Math.cos(this.yaw);
+    let bestScore = -Infinity;
+    this.target = null;
+    for (const target of targets) {
+      const dx = target.position.x - this.position.x;
+      const dz = target.position.z - this.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > target.range || distance < 0.01) continue;
+      const alignment = (dx * lookX + dz * lookZ) / distance;
+      if (alignment < 0.55 || !this.hasLineOfSight(target.position)) continue;
+      const score = alignment * 2 - distance / target.range;
+      if (score > bestScore) {
+        bestScore = score;
+        this.target = target;
+      }
+    }
+  }
 
-    // Look vector (horizontal)
-    const lookDir = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const toChair = new THREE.Vector3().subVectors(chairPos, this.position).normalize();
-    const dot = lookDir.dot(toChair);
-
-    // Also check if facing towards desk / monitor area
-    const toDesk = new THREE.Vector3(0, 0.74, -2.25).sub(this.position).normalize();
-    const dotDesk = lookDir.dot(toDesk);
-
-    // Within proximity and looking towards the PC / chair setup
-    this.canSit = (dist < 2.5 && (dot > 0.35 || dotDesk > 0.4)) || (dist < 1.4);
+  // A target can be on/in its own furniture collider, but not behind another wall.
+  hasLineOfSight(target) {
+    const dx = target.x - this.position.x;
+    const dz = target.z - this.position.z;
+    for (const c of this.colliders) {
+      if (target.x >= c.minX && target.x <= c.maxX && target.z >= c.minZ && target.z <= c.maxZ) continue;
+      let enter = 0, exit = 1;
+      for (const [origin, direction, min, max] of [
+        [this.position.x, dx, c.minX, c.maxX],
+        [this.position.z, dz, c.minZ, c.maxZ]
+      ]) {
+        if (Math.abs(direction) < 1e-8) {
+          if (origin < min || origin > max) { enter = 2; break; }
+        } else {
+          const a = (min - origin) / direction, b = (max - origin) / direction;
+          enter = Math.max(enter, Math.min(a, b));
+          exit = Math.min(exit, Math.max(a, b));
+        }
+      }
+      if (enter <= exit && enter < 1 && exit > 0) return false;
+    }
+    return true;
   }
 
   updateSittingTransition(delta) {

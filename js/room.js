@@ -25,10 +25,13 @@ class RoomBuilder {
     this.buildDoor();
     this.buildDecorations();
     this.setupLighting();
+    new HouseBuilder(this.scene, this.colliders, this.interactiveObjects).build();
 
     return {
       colliders: this.colliders,
       chair: this.interactiveChair,
+      bed: this.interactiveBed,
+      interactions: this.interactiveObjects,
       dynamicScreen: this.dynamicScreen,
       update: (time) => this.update(time)
     };
@@ -71,7 +74,8 @@ class RoomBuilder {
     const wallMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.createWallTexture(),
       roughness: 0.85,
-      metalness: 0.02
+      metalness: 0.02,
+      side: THREE.DoubleSide
     });
 
     // North Wall (Front wall behind PC desk, Z = -roomD/2)
@@ -80,12 +84,17 @@ class RoomBuilder {
     wallNorth.receiveShadow = true;
     this.scene.add(wallNorth);
 
-    // South Wall (Back wall behind player, Z = +roomD/2)
-    const wallSouth = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), wallMat);
-    wallSouth.rotation.y = Math.PI;
-    wallSouth.position.set(0, roomH / 2, roomD / 2);
-    wallSouth.receiveShadow = true;
-    this.scene.add(wallSouth);
+    // South wall has a real opening into the hall.
+    const southPiece = (width, height, x, y) => {
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, height), wallMat);
+      wall.rotation.y = Math.PI;
+      wall.position.set(x, y, roomD / 2);
+      wall.receiveShadow = true;
+      this.scene.add(wall);
+    };
+    southPiece(2.6, roomH, -2.1, roomH / 2);
+    southPiece(2.6, roomH, 2.1, roomH / 2);
+    southPiece(1.6, 0.7, 0, 2.55);
 
     // East Wall (Right wall, X = +roomW/2)
     const wallEast = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), wallMat);
@@ -94,12 +103,18 @@ class RoomBuilder {
     wallEast.receiveShadow = true;
     this.scene.add(wallEast);
 
-    // West Wall (Left wall with window, X = -roomW/2)
-    const wallWest = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), wallMat);
-    wallWest.rotation.y = Math.PI / 2;
-    wallWest.position.set(-roomW / 2, roomH / 2, 0);
-    wallWest.receiveShadow = true;
-    this.scene.add(wallWest);
+    // West wall segments leave an actual window opening, rather than a picture on a wall.
+    const westPiece = (width, height, z, y) => {
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, height), wallMat);
+      wall.rotation.y = Math.PI / 2;
+      wall.position.set(-roomW / 2, y, z);
+      wall.receiveShadow = true;
+      this.scene.add(wall);
+    };
+    westPiece(2.05, roomH, -1.775, roomH / 2);
+    westPiece(1.65, roomH, 1.975, roomH / 2);
+    westPiece(1.9, 0.8, 0.2, 0.4);
+    westPiece(1.9, 0.6, 0.2, 2.6);
 
     // Baseboards (Zócalos de madera alrededor de la habitación)
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x3d2616, roughness: 0.6 });
@@ -110,7 +125,8 @@ class RoomBuilder {
       this.scene.add(b);
     };
     addBaseboard(roomW, 0.04, 0, -roomD / 2 + 0.02);
-    addBaseboard(roomW, 0.04, 0, roomD / 2 - 0.02);
+    addBaseboard(2.6, 0.04, -2.1, roomD / 2 - 0.02);
+    addBaseboard(2.6, 0.04, 2.1, roomD / 2 - 0.02);
     addBaseboard(roomD, 0.04, -roomW / 2 + 0.02, 0, Math.PI / 2);
     addBaseboard(roomD, 0.04, roomW / 2 - 0.02, 0, Math.PI / 2);
 
@@ -129,7 +145,8 @@ class RoomBuilder {
 
     // Outer Room Colliders (Paredes)
     this.colliders.push({ minX: -roomW / 2, maxX: roomW / 2, minZ: -roomD / 2 - 0.5, maxZ: -roomD / 2 + 0.2 }); // North
-    this.colliders.push({ minX: -roomW / 2, maxX: roomW / 2, minZ: roomD / 2 - 0.2, maxZ: roomD / 2 + 0.5 }); // South
+    this.colliders.push({ minX: -roomW / 2, maxX: -0.8, minZ: roomD / 2 - 0.08, maxZ: roomD / 2 + 0.08 });
+    this.colliders.push({ minX: 0.8, maxX: roomW / 2, minZ: roomD / 2 - 0.08, maxZ: roomD / 2 + 0.08 });
     this.colliders.push({ minX: -roomW / 2 - 0.5, maxX: -roomW / 2 + 0.2, minZ: -roomD / 2, maxZ: roomD / 2 }); // West
     this.colliders.push({ minX: roomW / 2 - 0.2, maxX: roomW / 2 + 0.5, minZ: -roomD / 2, maxZ: roomD / 2 }); // East
   }
@@ -144,49 +161,44 @@ class RoomBuilder {
     const winY = 1.55;
     const winZ = 0.2;
 
-    // Window frame (outer wood)
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.5 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, winH + 0.16, winW + 0.16), frameMat);
-    frame.position.set(winX + 0.04, winY, winZ);
-    this.scene.add(frame);
-
-    // Window sill
-    const sillMat = new THREE.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.4 });
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, winW + 0.3), sillMat);
-    sill.position.set(winX + 0.08, winY - winH / 2 - 0.03, winZ);
-    this.scene.add(sill);
-
-    // Outside night cityscape view
-    const viewMat = new THREE.MeshBasicMaterial({ map: TextureGenerator.createWindowTexture() });
-    const viewMesh = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), viewMat);
-    viewMesh.rotation.y = Math.PI / 2;
-    viewMesh.position.set(winX - 0.02, winY, winZ);
-    this.scene.add(viewMesh);
-
-    // Glass pane with soft reflection
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.2,
-      roughness: 0.1,
-      metalness: 0.1,
-      transmission: 0.7
-    });
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), glassMat);
-    glass.rotation.y = Math.PI / 2;
-    glass.position.set(winX + 0.02, winY, winZ);
-    this.scene.add(glass);
-
-    // Venetian Blinds (persianas venecianas características)
-    const slatMat = new THREE.MeshStandardMaterial({ color: 0xe5dfd3, roughness: 0.7 });
-    const numSlats = 22;
-    const slatGap = winH / (numSlats + 1);
-    for (let i = 0; i < numSlats; i++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, winW - 0.06), slatMat);
-      slat.position.set(winX + 0.07, (winY - winH / 2) + (i + 1) * slatGap, winZ);
-      slat.rotation.z = -0.32; // Angled slats casting iconic venetian blind lines!
-      this.scene.add(slat);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x66462c, roughness: 0.6 });
+    const framePiece = (x, y, z, w, h, d, parent = this.scene) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+    };
+    for (const z of [winZ - winW / 2, winZ + winW / 2]) {
+      framePiece(winX, winY, z, 0.14, winH + 0.14, 0.08);
     }
+    for (const y of [winY - winH / 2, winY + winH / 2]) {
+      framePiece(winX, y, winZ, 0.14, 0.08, winW);
+    }
+    framePiece(winX + 0.05, winY - winH / 2 - 0.04, winZ, 0.3, 0.06, winW + 0.2);
+
+    // The landscape is beyond the opening; the glazed leaf starts swung inward.
+    const view = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH),
+      new THREE.MeshBasicMaterial({ map: TextureGenerator.createWindowTexture() }));
+    view.rotation.y = Math.PI / 2;
+    view.position.set(winX - 0.10, winY, winZ);
+    this.scene.add(view);
+
+    const leaf = new THREE.Group();
+    leaf.position.set(winX + 0.08, winY, winZ - winW / 2);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH),
+      new THREE.MeshStandardMaterial({ color: 0xb7d6e6, transparent: true, opacity: 0.17, roughness: 0.15, side: THREE.DoubleSide }));
+    glass.rotation.y = Math.PI / 2;
+    glass.position.z = winW / 2;
+    leaf.add(glass);
+    for (const z of [0, winW]) framePiece(0, 0, z, 0.05, winH, 0.05, leaf);
+    for (const y of [-winH / 2, winH / 2]) framePiece(0, y, winW / 2, 0.05, 0.05, winW, leaf);
+    this.scene.add(leaf);
+    let open = true;
+    leaf.rotation.y = Math.PI / 3;
+    this.interactiveObjects.push({
+      position: new THREE.Vector3(-3.25, 1.5, 0.2), range: 1.6,
+      label: () => open ? 'Cerrar ventana' : 'Abrir ventana',
+      action: () => { open = !open; leaf.rotation.y = open ? Math.PI / 3 : 0; window.RetroAudio.playClickSound(); }
+    });
   }
 
   // =========================================================================
@@ -388,6 +400,11 @@ class RoomBuilder {
     this.deskLight = new THREE.PointLight(0xffbe6b, 0.85, 3.2);
     this.deskLight.position.set(deskX + lampX, topY + 0.34, deskZ + lampZ + 0.08);
     this.scene.add(this.deskLight);
+    this.interactiveObjects.push({
+      position: new THREE.Vector3(deskX + lampX, 1, deskZ + lampZ), range: 1.7,
+      label: () => this.deskLight.visible ? 'Apagar lámpara del escritorio' : 'Encender lámpara del escritorio',
+      action: () => { this.deskLight.visible = !this.deskLight.visible; window.RetroAudio.playClickSound(); }
+    });
 
     // --- DESK MUG & DETAILS ---
     // Coffee Mug
@@ -571,6 +588,10 @@ class RoomBuilder {
 
     bedGroup.position.set(bedX, 0, bedZ);
     this.scene.add(bedGroup);
+    this.interactiveBed = {
+      position: new THREE.Vector3(bedX - 0.5, 0, bedZ),
+      lieCameraPos: new THREE.Vector3(bedX - 0.3, 0.76, bedZ + 0.65)
+    };
 
     // Bed Collider
     this.colliders.push({
@@ -612,6 +633,11 @@ class RoomBuilder {
     const nightLight = new THREE.PointLight(0xff9944, 0.35, 1.8);
     nightLight.position.set(standX + 0.12, standH + 0.15, standZ - 0.08);
     this.scene.add(nightLight);
+    this.interactiveObjects.push({
+      position: new THREE.Vector3(standX, 0.7, standZ), range: 1.5,
+      label: () => nightLight.visible ? 'Apagar lámpara de noche' : 'Encender lámpara de noche',
+      action: () => { nightLight.visible = !nightLight.visible; window.RetroAudio.playClickSound(); }
+    });
 
     // Nightstand Collider
     this.colliders.push({
@@ -740,29 +766,15 @@ class RoomBuilder {
   // 8. BEDROOM DOOR
   // =========================================================================
   buildDoor() {
-    const doorX = -2.75;
-    const doorZ = 2.76;
-    const doorW = 0.98;
-    const doorH = 2.20;
-
     const frameMat = new THREE.MeshStandardMaterial({ color: 0xede7dd, roughness: 0.7 });
-    const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x48301e, roughness: 0.5 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.3 });
-
-    // Door frame
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.14, doorH + 0.08, 0.06), frameMat);
-    frame.position.set(doorX, doorH / 2, doorZ - 0.02);
-    this.scene.add(frame);
-
-    // Door leaf
-    const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.04), doorWoodMat);
-    door.position.set(doorX, doorH / 2, doorZ - 0.02);
-    this.scene.add(door);
-
-    // Brass lever handle
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.06), brassMat);
-    handle.position.set(doorX + doorW / 2 - 0.12, 1.05, doorZ - 0.06);
-    this.scene.add(handle);
+    for (const x of [-0.81, 0.81]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.2, 0.16), frameMat);
+      jamb.position.set(x, 1.1, 2.8);
+      this.scene.add(jamb);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.1, 0.16), frameMat);
+    lintel.position.set(0, 2.2, 2.8);
+    this.scene.add(lintel);
   }
 
   // =========================================================================
@@ -853,6 +865,13 @@ class RoomBuilder {
     // Cool Moonlight through window
     const moonLight = new THREE.DirectionalLight(0x7ea3cc, 0.45);
     moonLight.position.set(-5, 3.5, 0.2);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    moonLight.shadow.camera.left = -8;
+    moonLight.shadow.camera.right = 8;
+    moonLight.shadow.camera.top = 8;
+    moonLight.shadow.camera.bottom = -8;
+    moonLight.shadow.bias = -0.0005;
     moonLight.target.position.set(0, 0.5, 0.2);
     this.scene.add(moonLight);
     this.scene.add(moonLight.target);

@@ -1,6 +1,6 @@
-# Habitación 3D — Videojuego en Primera Persona
+# Una casa de noche — Videojuego en primera persona
 
-Videojuego 3D en primera persona en el que controlas a un hombre que puede desplazarse libremente por una habitación completamente detallada. Al acercarse al escritorio del ordenador, puede sentarse en la silla y la pantalla del monitor CRT se activa, abriendo el sistema operativo y analizador de incidencias XML (`nostalgiaxml_os_analizador_de_incidencias(1).html`) para interactuar con él en su totalidad.
+Explora una casa 3D de noche como un hombre en primera persona. Desde el dormitorio se puede salir al recibidor y al salón, continuar a la cocina y entrar en el baño. En el dormitorio también puedes tumbarte en la cama o sentarte ante el ordenador para abrir el analizador XML (`nostalgiaxml_os_analizador_de_incidencias(1).html`).
 
 ---
 
@@ -12,10 +12,12 @@ Videojuego 3D en primera persona en el que controlas a un hombre que puede despl
    - Cuerpo masculino visible al inclinar la vista hacia abajo (torso, pantalones vaqueros y calzado de cuero).
    - Movimiento fluido con balanceo de cabeza (*head bobbing*), aceleración, frenado e inercia.
 
-2. **Mapa Completo: La Habitación 3D**:
+2. **Mapa: la casa**:
+   - Dormitorio, recibidor, salón, cocina y baño conectados por pasos transitables y con colisiones en paredes y muebles.
+   - Salón con sofá, mesa, televisión y planta; cocina con nevera, fregadero, fogones y mesa; baño con lavabo, inodoro y ducha.
    - Suelo de parqué de madera con vetas, brillo y clavos generados proceduralmente en Canvas.
    - Paredes con zócalos y molduras de techo clásicas.
-   - Ventana amplia con persianas venecianas que proyectan sombras lineales, con vistas nocturnas al cielo estrellado, la luna y la silueta de rascacielos iluminados.
+   - Ventana abierta con hoja abatible y vistas nocturnas a la ciudad; se puede cerrar y volver a abrir.
    - Puesto de trabajo con escritorio de madera oscura, lámpara de banquero con pantalla de cristal esmeralda y luz cálida, torre de PC retro con ranuras para disquetes 3.5"/5.25" y LED de disco parpadeante, teclado mecánico, alfombrilla, ratón retro, taza de café y notas adhesivas.
    - Monitor CRT vintage con carcasa beige, curvatura de tubo catódico, botones de ajuste, LED de encendido y pantalla activa con salvapantallas de fósforo verde.
    - Silla de oficina ergonómica giratoria con ruedas cromadas y cojín acolchado donde sentarse.
@@ -23,13 +25,18 @@ Videojuego 3D en primera persona en el que controlas a un hombre que puede despl
    - Mesilla de noche con reloj despertador digital de 7 segmentos en LED rojo ("23:42") y lámpara auxiliar.
    - Armario ropero de doble puerta con tiradores dorados.
    - Estantería con libros de diversos lomos y colores, y pequeña planta suculenta en maceta.
-   - Puerta de madera con marco y picaporte de latón.
+   - Un paso abierto comunica el dormitorio con el resto de la casa.
    - Alfombra decorativa vintage en el centro del suelo.
    - Papelera metálica con bolas de papel arrugado junto al escritorio.
    - Pósteres retro de arquitectura de microprocesadores y temática ciberpunk 90s, y tablón de corcho con notas.
    - Sistema de colisiones AABB completo contra paredes y muebles con deslizamiento suave.
 
-3. **Interacción con el Ordenador**:
+3. **Interacciones**:
+   - Acércate a un objeto y míralo hasta que aparezca el indicador; pulsa `E` o haz clic para interactuar.
+   - La cama permite tumbarse, mirar alrededor y levantarse con `E`, `Q` o `ESC`.
+   - Además de la ventana, se pueden encender y apagar lámparas, luces y televisión, abrir la nevera y manejar el grifo y la ducha. Son interacciones visuales sencillas.
+
+4. **Interacción con el Ordenador**:
    - Al aproximarse a la silla del escritorio, aparece un indicador en el HUD: `[E] Sentarse en el PC`.
    - La retícula central se transforma y emite un destello dorado.
    - Al pulsar `E` (o hacer clic sobre la silla):
@@ -43,7 +50,7 @@ Videojuego 3D en primera persona en el que controlas a un hombre que puede despl
      - El usuario puede pulsar la tecla `ESC`, `Q` o hacer clic en el botón superior `[ESC / Q] 🪑 LEVANTARSE DE LA SILLA`.
      - La cámara se eleva de nuevo a 1.70 m y da un paso atrás, devolviendo el control total para seguir caminando por la habitación.
 
-4. **Efectos de Sonido Procedurales (Web Audio API)**:
+5. **Efectos de Sonido Procedurales (Web Audio API)**:
    - Pasos sobre madera sincronizados con el ritmo de la marcha y carrera.
    - Crujido mecánico del resorte de la silla de oficina al sentarse y levantarse.
    - Encendido CRT (golpe de bobina de desmagnetización, zumbido de flyback y pitido de arranque del sistema).
@@ -57,18 +64,19 @@ Videojuego 3D en primera persona en el que controlas a un hombre que puede despl
 
 | Tecla / Entrada | Acción |
 |---|---|
-| **W, A, S, D** o **Flechas** | Caminar por la habitación |
-| **Ratón** | Mirar alrededor en 360° (*Pointer Lock*) |
+| **W, A, S, D** o **Flechas** | Caminar por la casa |
+| **Ratón** | Mirar alrededor (*Pointer Lock*); haz clic en el juego para recuperar el control del ratón |
 | **Shift** | Correr |
-| **E**, **F**, **Enter** o **Clic** | Sentarse en el PC (al estar cerca de la silla) |
-| **ESC**, **Q** o **Botón UI** | Levantarse de la silla del PC |
+| **E**, **F**, **Enter** o **Clic** | Interactuar con el objeto señalado |
+| **E**, **ESC** o **Q** | Levantarse de la cama |
+| **ESC**, **Q** o **Botón UI** | Levantarse de la silla del PC (al escribir en el programa, `Q` escribe normalmente) |
 | **Botón 🔊** | Activar / silenciar efectos de sonido |
 
 ---
 
 ## 🚀 Cómo Ejecutar
 
-Basta con abrir `index.html` en cualquier navegador web moderno (Google Chrome, Firefox, Microsoft Edge, Safari):
+Abre `index.html` en un navegador moderno con WebGL. Three.js y algunas dependencias del programa integrado se cargan desde CDN, por lo que se necesita conexión a Internet. Se recomienda un servidor local para que el juego y el iframe compartan origen:
 
 ```bash
 # Opción 1: Servidor local con Python
@@ -78,6 +86,12 @@ python3 -m http.server 8080
 # http://localhost:8080
 ```
 
+También se puede abrir el archivo directamente, aunque algunos navegadores restringen el acceso al iframe en `file://`; en ese caso, utiliza el servidor local y el botón para levantarte del PC.
+
+## Comprobación rápida
+
 ```bash
-# Opción 2: Abrir directamente el archivo index.html en el navegador
+node tests/house.test.js
 ```
+
+La prueba sin dependencias comprueba la conectividad de las habitaciones, la selección y el cambio de estado de las interacciones, y las transiciones de cama y PC. Para comprobar el renderizado y el control del ratón se necesita además un navegador con WebGL.

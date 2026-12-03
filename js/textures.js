@@ -3,6 +3,24 @@
  * Guarantees zero missing external image files and offline compatibility.
  */
 class TextureGenerator {
+  static createTileTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#d9d5c9';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        ctx.fillStyle = (x + y) % 2 ? '#e8e5dc' : '#f0ede4';
+        ctx.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 3);
+    return texture;
+  }
+
   static createWoodFloorTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;

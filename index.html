@@ -176,6 +176,20 @@
       color: var(--cyan);
     }
 
+    #room-name {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      z-index: 20;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.82);
+      color: #e2e8f0;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
     /* Audio Mute Button */
     #mute-btn {
       position: absolute;
@@ -513,7 +527,7 @@
 <body>
   <div id="game-container">
     <!-- 3D Canvas -->
-    <canvas id="game-canvas"></canvas>
+    <canvas id="game-canvas" tabindex="-1"></canvas>
 
     <!-- First Person Crosshair / Reticle -->
     <div id="hud-crosshair">
@@ -530,12 +544,14 @@
       <span class="prompt-sub">Haz clic o pulsa [E] para sentarte a trabajar</span>
     </div>
 
+    <div id="room-name" aria-live="polite">Dormitorio</div>
+
     <!-- In-Game Controls HUD -->
     <div id="hud-controls">
       <span><b>[W, A, S, D]</b> Caminar</span>
       <span><b>[Shift]</b> Correr</span>
       <span><b>[Ratón]</b> Mirar</span>
-      <span><b>[E]</b> Sentarse en PC</span>
+      <span><b>[E]</b> Interactuar</span>
     </div>
 
     <!-- Audio Mute Button -->
@@ -550,9 +566,9 @@
     <div id="start-screen">
       <div class="start-card">
         <span class="start-badge">🎮 Videojuego 3D en Primera Persona</span>
-        <h1 class="start-title">HABITACIÓN 3D</h1>
+        <h1 class="start-title">UNA CASA DE NOCHE</h1>
         <p class="start-desc">
-          Eres un hombre en su habitación personal de trabajo. Puedes moverte libremente por todo el cuarto en primera persona, explorar cada rincón y, cuando estés listo, <b>acercarte al escritorio y sentarte frente al ordenador</b> para ejecutar el sistema retro en la pantalla del monitor CRT.
+          Explora tu casa en primera persona: sal del dormitorio hacia el salón, la cocina y el baño. Acércate y mira los objetos para interactuar: puedes tumbarte en la cama, abrir la ventana o sentarte ante el ordenador y utilizar su programa.
         </p>
 
         <div class="controls-grid">
@@ -570,11 +586,11 @@
           </div>
           <div class="control-item">
             <span class="ctrl-key">E / CLIC</span>
-            <span>Sentarse en el PC</span>
+            <span>Interactuar mirando un objeto</span>
           </div>
           <div class="control-item">
             <span class="ctrl-key">ESC / Q</span>
-            <span>Levantarse de la silla</span>
+            <span>Levantarse de la silla o cama</span>
           </div>
           <div class="control-item">
             <span class="ctrl-key">SONIDO</span>
@@ -582,7 +598,7 @@
           </div>
         </div>
 
-        <button id="start-btn">ENTRAR A LA HABITACIÓN</button>
+        <button id="start-btn">ENTRAR EN CASA</button>
       </div>
     </div>
 
@@ -613,6 +629,7 @@
   <!-- Game Scripts -->
   <script src="js/audio.js"></script>
   <script src="js/textures.js"></script>
+  <script src="js/house.js"></script>
   <script src="js/room.js"></script>
   <script src="js/player.js"></script>
   <script src="js/game.js"></script>
