@@ -16,6 +16,10 @@ class RetroGame {
     this.startBtn = document.getElementById('start-btn');
     this.muteBtn = document.getElementById('mute-btn');
     this.roomName = document.getElementById('room-name');
+    this.worldClock = document.getElementById('world-clock');
+    this.carryBadge = document.getElementById('carry-badge');
+    this.toast = document.getElementById('hud-toast');
+    this.toastTimer = null;
 
     this.scene = null;
     this.camera = null;
@@ -62,8 +66,7 @@ class RetroGame {
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    // Cap pixel ratio: keeps the frame budget on 1080p+ displays for a stable 60fps.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -72,9 +75,6 @@ class RetroGame {
     // 3. Build Room & Environment
     const roomBuilder = new RoomBuilder(this.scene);
     this.room = roomBuilder.build();
-
-    // Living exterior world (day/night cycle, traffic) seen through the window.
-    this.world = new WorldEnvironment(this.scene);
 
     // 4. Setup First Person Player
     this.player = new FPSPlayer(this.camera, this.canvas, this.room.colliders, this.room.chair, this.room.bed, this.room.interactions);
@@ -86,6 +86,9 @@ class RetroGame {
 
     // 6. UI Handlers
     this.initUI();
+
+    // House simulation notifications (cooking, toilet, shower...).
+    window.retroNotify = (message) => this.showToast(message);
 
     // 7. Window Resize
     window.addEventListener('resize', () => this.onResize());
@@ -184,6 +187,14 @@ class RetroGame {
     }
   }
 
+  showToast(message) {
+    if (!message || !this.toast) return;
+    this.toast.textContent = message;
+    this.toast.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toast.classList.add('hidden'), 3400);
+  }
+
   onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -219,21 +230,21 @@ class RetroGame {
     }
 
     if (this.room) {
-      this.room.update(time, delta);
-
-      // Needs HUD (hunger / hygiene / bladder), carried item and feedback toasts.
-      const status = document.getElementById('hud-status');
-      const carry = document.getElementById('hud-carry');
-      if (this.room.life) {
-        const life = this.room.life;
-        if (status) status.textContent = life.statusText();
-        if (carry) {
-          carry.textContent = life.carryingText() || life.toast || '';
-          if (life.toast) {
-            life._toastTime = (life._toastTime || 0) + delta;
-            if (life._toastTime > 3.5) { life.toast = null; life._toastTime = 0; }
-          }
-        }
+      this.room.update(time, delta, this.player.position);
+      // Day/night clock and carrying badge.
+      const world = this.room.world;
+      if (world && this.worldClock) {
+        const label = `${world.clockString()} · ${world.phaseName()}`;
+        if (this.worldClock.textContent !== label) this.worldClock.textContent = label;
+      }
+      if (this.room.house && this.carryBadge) {
+        const carrying = this.room.house.sim.carrying;
+        const plate = this.room.house.sim.plate;
+        let text = '';
+        if (carrying) text = `Manos: ${carrying.name}${carrying.cooked ? ' (cocinado)' : ''}`;
+        if (plate.held) text = `${text ? text + ' · ' : ''}Plato${plate.content ? ` con ${plate.content}` : ' limpio'}`;
+        this.carryBadge.textContent = text;
+        this.carryBadge.classList.toggle('hidden', !text);
       }
     }
 

@@ -190,24 +190,57 @@
       pointer-events: none;
     }
 
-    #hud-status, #hud-carry {
+    #world-clock {
       position: absolute;
-      top: 64px;
-      left: 20px;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
       z-index: 20;
-      padding: 5px 12px;
-      border: 1px solid rgba(255,255,255,0.14);
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.2);
       border-radius: 6px;
-      background: rgba(13,21,32,0.72);
-      color: #a7c0b6;
-      font-size: 11px;
-      letter-spacing: 0.5px;
+      background: rgba(13,21,32,0.82);
+      color: #e2e8f0;
+      font-size: 12px;
       pointer-events: none;
-      white-space: pre;
     }
-    #hud-carry { top: 98px; color: #f5c66a; }
 
-    /* Audio Mute Button */
+    #carry-badge {
+      position: absolute;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 14px;
+      border: 1px solid var(--amber);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.82);
+      color: var(--amber-bright);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    #hud-toast {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      padding: 10px 20px;
+      border: 1px solid var(--cyan);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.92);
+      color: #e2f6f0;
+      font-size: 13px;
+      pointer-events: none;
+      transition: opacity 0.4s;
+      opacity: 1;
+      max-width: 70vw;
+      text-align: center;
+    }
+
+    #hud-toast.hidden { opacity: 0; }
+
     #mute-btn {
       position: absolute;
       top: 18px;
@@ -562,8 +595,11 @@
     </div>
 
     <div id="room-name" aria-live="polite">Dormitorio</div>
-    <div id="hud-status" aria-live="polite"></div>
-    <div id="hud-carry" aria-live="polite"></div>
+    <div id="world-clock">23:42 · Noche</div>
+    <div id="carry-badge" class="hidden"></div>
+
+    <!-- Toast notifications for the house simulation -->
+    <div id="hud-toast" class="hidden"></div>
 
     <!-- In-Game Controls HUD -->
     <div id="hud-controls">
@@ -647,9 +683,8 @@
 
   <!-- Game Scripts -->
   <script src="js/audio.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/life.js"></script>
   <script src="js/textures.js"></script>
+  <script src="js/world.js"></script>
   <script src="js/house.js"></script>
   <script src="js/room.js"></script>
   <script src="js/player.js"></script>

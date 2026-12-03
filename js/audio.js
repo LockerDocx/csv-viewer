@@ -8,8 +8,6 @@ class RetroAudioManager {
     this.enabled = true;
     this.ambientNode = null;
     this.ambientGain = null;
-    this.streetGain = null;
-    this.showerNode = null;
     this.footstepToggle = false;
   }
 
@@ -74,161 +72,6 @@ class RetroAudioManager {
     } catch (e) {
       console.warn('Ambient audio could not start:', e);
     }
-  }
-
-  // Street ambience: traffic rumble whose loudness depends on the window.
-  ensureStreet() {
-    if (!this.ctx || this.streetGain) return;
-    try {
-      const t = this.ctx.currentTime;
-      const bufferSize = this.ctx.sampleRate * 3;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        last = (last + 0.03 * white) / 1.03; // brown-ish noise
-        data[i] = last * 3 + (Math.random() * 2 - 1) * 0.15;
-      }
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 320;
-      filter.Q.value = 0.7;
-      this.streetGain = this.ctx.createGain();
-      this.streetGain.gain.value = 0;
-      src.connect(filter);
-      filter.connect(this.streetGain);
-      this.streetGain.connect(this.ctx.destination);
-      src.start(t);
-    } catch (e) {}
-  }
-
-  setStreetLevel(level) {
-    this.ensureStreet();
-    if (this.streetGain && this.ctx) {
-      this.streetGain.gain.setTargetAtTime(this.enabled ? level * 0.16 : 0, this.ctx.currentTime, 0.4);
-    }
-  }
-
-  startShowerNoise() {
-    if (!this.enabled || !this.ctx || this.showerNode) return;
-    this.init();
-    try {
-      const bufferSize = this.ctx.sampleRate;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'highpass';
-      filter.frequency.value = 900;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.05;
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-      src.start();
-      this.showerNode = { src, gain };
-    } catch (e) {}
-  }
-
-  stopShowerNoise() {
-    if (this.showerNode) {
-      try { this.showerNode.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2); this.showerNode.src.stop(this.ctx.currentTime + 0.6); } catch (e) {}
-      this.showerNode = null;
-    }
-  }
-
-  playFlush() {
-    if (!this.enabled || !this.ctx) return;
-    this.init();
-    try {
-      const t = this.ctx.currentTime;
-      const bufferSize = this.ctx.sampleRate * 2.2;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        const swell = Math.min(1, i / (this.ctx.sampleRate * 0.3)) * Math.exp(-i / (this.ctx.sampleRate * 0.8));
-        data[i] = (Math.random() * 2 - 1) * swell;
-      }
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1400, t);
-      filter.frequency.exponentialRampToValueAtTime(500, t + 1.6);
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.14;
-      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
-      src.start(t);
-    } catch (e) {}
-  }
-
-  playSizzle() {
-    if (!this.enabled || !this.ctx) return;
-    this.init();
-    try {
-      const t = this.ctx.currentTime;
-      const bufferSize = this.ctx.sampleRate * 1.4;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.4 ? 1 : 0.3) * Math.exp(-i / (this.ctx.sampleRate * 0.9));
-      }
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'highpass';
-      filter.frequency.value = 2600;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.07;
-      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
-      src.start(t);
-    } catch (e) {}
-  }
-
-  playEat() {
-    if (!this.enabled || !this.ctx) return;
-    this.init();
-    try {
-      const t = this.ctx.currentTime;
-      for (let i = 0; i < 3; i++) {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(180 + Math.random() * 120, t + i * 0.18);
-        gain.gain.setValueAtTime(0.05, t + i * 0.18);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.12);
-        osc.connect(gain); gain.connect(this.ctx.destination);
-        osc.start(t + i * 0.18); osc.stop(t + i * 0.18 + 0.12);
-      }
-    } catch (e) {}
-  }
-
-  playWater() {
-    if (!this.enabled || !this.ctx) return;
-    this.init();
-    try {
-      const t = this.ctx.currentTime;
-      const bufferSize = this.ctx.sampleRate * 1.2;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.5));
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1200;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.08;
-      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
-      src.start(t);
-    } catch (e) {}
   }
 
   playFootstep(isSprinting = false) {
@@ -383,6 +226,189 @@ class RetroAudioManager {
       gain.connect(this.ctx.destination);
       osc.start(t);
       osc.stop(t + 0.25);
+    } catch (e) {}
+  }
+
+  // --------------------------------------------------- world simulation SFX
+
+  /** Continuous filtered street noise; level is set every frame by WorldSimulator. */
+  startStreetNoise() {
+    if (!this.ctx || this.streetGain) return;
+    try {
+      const t = this.ctx.currentTime;
+      const bufferSize = this.ctx.sampleRate * 3;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const lowpass = this.ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(500, t);
+      const rumble = this.ctx.createOscillator();
+      rumble.type = 'sine';
+      rumble.frequency.setValueAtTime(58, t);
+      const rumbleGain = this.ctx.createGain();
+      rumbleGain.gain.setValueAtTime(0.35, t);
+      rumble.connect(rumbleGain);
+      rumbleGain.connect(lowpass);
+      rumble.start();
+      this.streetGain = this.ctx.createGain();
+      this.streetGain.gain.setValueAtTime(0, t);
+      source.connect(lowpass);
+      lowpass.connect(this.streetGain);
+      this.streetGain.connect(this.ctx.destination);
+      source.start();
+    } catch (e) {}
+  }
+
+  setStreetLevel(level) {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    this.startStreetNoise();
+    if (!this.streetGain) return;
+    const target = this.enabled ? level : 0;
+    this.streetGain.gain.linearRampToValueAtTime(target, this.ctx.currentTime + 0.4);
+  }
+
+  playFlushSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      const bufferSize = this.ctx.sampleRate * 2.2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const env = Math.exp(-i / (this.ctx.sampleRate * 0.75));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(700, t);
+      filter.frequency.linearRampToValueAtTime(1800, t + 0.9);
+      filter.Q.setValueAtTime(0.8, t);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.linearRampToValueAtTime(0.001, t + 2.2);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      source.start(t);
+    } catch (e) {}
+  }
+
+  /** Looping shower/water sound; call again with false to stop. */
+  setShowerSound(active) {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      if (active && !this.showerNodes) {
+        const t = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(900, t);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0, t);
+        gain.gain.linearRampToValueAtTime(0.055, t + 0.8);
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        source.start(t);
+        this.showerNodes = { source, gain };
+      } else if (!active && this.showerNodes) {
+        const { source, gain } = this.showerNodes;
+        const t = this.ctx.currentTime;
+        gain.gain.linearRampToValueAtTime(0, t + 0.6);
+        setTimeout(() => { try { source.stop(); } catch (e) {} }, 700);
+        this.showerNodes = null;
+      }
+    } catch (e) {}
+  }
+
+  playSizzleSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      const bufferSize = this.ctx.sampleRate * 1.6;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const crackle = Math.random() > 0.97 ? 3 : 1;
+        data[i] = (Math.random() * 2 - 1) * crackle;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(2400, t);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.05, t);
+      gain.gain.linearRampToValueAtTime(0.02, t + 1.5);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      source.start(t);
+    } catch (e) {}
+  }
+
+  playDingSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      for (const [freq, delay] of [[1320, 0], [1980, 0.04]]) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + delay);
+        gain.gain.setValueAtTime(0.09, t + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.9);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t + delay);
+        osc.stop(t + delay + 0.9);
+      }
+    } catch (e) {}
+  }
+
+  playWaterFillSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      const bufferSize = this.ctx.sampleRate * 1.2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const env = Math.min(1, i / (this.ctx.sampleRate * 0.3));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900, t);
+      filter.Q.setValueAtTime(1.2, t);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.09, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      source.start(t);
     } catch (e) {}
   }
 

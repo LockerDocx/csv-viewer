@@ -36,7 +36,17 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
    - La cama permite tumbarse, mirar alrededor y levantarse con `E`, `Q` o `ESC`.
    - Además de la ventana, se pueden encender y apagar lámparas, luces y televisión, abrir la nevera y manejar el grifo y la ducha. Son interacciones visuales sencillas.
 
-4. **Interacción con el Ordenador**:
+4. **Simulación de vida en la casa** (`js/house.js`):
+   - **Cocina**: la nevera contiene pollo, huevos, leche y tomate que puedes coger. Pon comida cruda en la sartén del fuego: se cocina en ~6 s con chisporroteo y un "ding" al estar lista. Coge un plato, sirve la comida cocinada y cómetela en la mesa.
+   - **Baño**: levanta o cierra la tapa del retrete, úsalo (con mucha probabilidad queda sucio), tira de la cadena (sonido de cisterna) y límpialo con el cepillo. Puedes abrir la ducha y ducharte de verdad, con sonido de agua.
+   - **Salón**: la televisión tiene 5 canales "reales" (Telenoticias 24h, Deportes, Cine Clásico, Documental, Música Retro) dibujados proceduralmente con logotipo, gráficos y líneas de barrido.
+
+5. **Mundo vivo** (`js/world.js`):
+   - Ciclo día/noche completo (~36 min por día) que cambia cielo, niebla, sol/luna e intensidad de las luces; reloj visible en el HUD.
+   - La ventana ya no es un cartel: al otro lado hay una ciudad 3D con edificios de ventanas iluminadas, tráfico animado en dos sentidos con faros y luces traseras, luna y estrellas que aparecen al anochecer.
+   - Ruido de calle constante que se atenúa al cerrar la ventana y con la distancia al mundo exterior.
+
+6. **Interacción con el Ordenador**:
    - Al aproximarse a la silla del escritorio, aparece un indicador en el HUD: `[E] Sentarse en el PC`.
    - La retícula central se transforma y emite un destello dorado.
    - Al pulsar `E` (o hacer clic sobre la silla):
@@ -50,30 +60,13 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
      - El usuario puede pulsar la tecla `ESC`, `Q` o hacer clic en el botón superior `[ESC / Q] 🪑 LEVANTARSE DE LA SILLA`.
      - La cámara se eleva de nuevo a 1.70 m y da un paso atrás, devolviendo el control total para seguir caminando por la habitación.
 
-5. **Mundo vivo: ciclo día/noche y ciudad real**:
-   - Ciclo completo de día y noche (10 minutos por día): el cielo, la niebla, el sol, la luna y las luces ambientales cambian de tono e intensidad; las farolas se encienden al anochecer.
-   - La ventana no es una foto: hay una ciudad con profundidad en 3 capas (fachadas cercanas con ventanas iluminadas aleatorias, manzanas intermedias y skyline lejano).
-   - Tráfico real: coches que circulan por la calle con faros, pilotos traseros y haces de luz que barren la habitación por la noche; farolas, antenas con balizas rojas parpadeantes.
-   - El sonido de la calle (rumor de tráfico) se atenúa de verdad al cerrar la ventana y vuelve al abrirla.
-
-6. **Simulación de vida en la casa**:
-   - **Cocinar**: coge un huevo de la nevera, enciende el fuego, rompelo en la sartén y espera a que la tortilla se cuje (con chisporroteo). Sacala con un plato en las manos.
-   - **Platos**: pila de platos en la encimera; llevarlos, ponerlos en la mesa del comedor, comer (recupera el hambre) y fregar el plato sucio en el fregadero.
-   - **Baño**: levantar/bajar la tapa del inodoro, usarlo (la vejiga debe estar baja), tirar de la cadena (con sonido de cisterna) y limpiar el retrete con el cepillo porque queda sucio tras usarlo.
-   - **Ducha**: ducharse restablece la higiene al 100% con ruido de agua real.
-   - **Televisor con programas reales**: 4 canales (informativo, deportes, cine, documentales) con rótulos en pantalla; pulsa E de nuevo para cambiar de canal.
-   - **Necesidades**: hambre, higiene y vejiga decaen con el tiempo y se muestran en el HUD.
-
-7. **Rendimiento y sonido**:
-   - Pixel ratio limitado a 1.5 y edificios estáticos con matrices congeladas para mantener 60fps.
-   - Nuevos sonidos procedurales: tráfico callejero, ducha, cisterna, chisporroteo al cocinar, agua y masticar.
-
-8. **Efectos de Sonido Procedurales (Web Audio API)**:
+7. **Efectos de Sonido Procedurales (Web Audio API)**:
    - Pasos sobre madera sincronizados con el ritmo de la marcha y carrera.
    - Crujido mecánico del resorte de la silla de oficina al sentarse y levantarse.
    - Encendido CRT (golpe de bobina de desmagnetización, zumbido de flyback y pitido de arranque del sistema).
    - Apagado CRT y clics de interruptores mecánicos.
    - Zumbido ambiental y de ventilación del cuarto.
+   - Tráfico de la calle (atenuado por la ventana cerrada), cisterna del retrete, ducha, sartén cocinando y campanilla de comida lista.
    - 100% sin dependencias de archivos externos de audio (sin fallos 404).
 
 ---
@@ -112,4 +105,4 @@ También se puede abrir el archivo directamente, aunque algunos navegadores rest
 node tests/house.test.js
 ```
 
-La prueba sin dependencias comprueba la conectividad de las habitaciones, la selección y el cambio de estado de las interacciones, las transiciones de cama y PC, el mundo exterior (tráfico y ciclo día/noche) y la simulación de vida completa (cocinar, platos, comer, inodoro, cadena, cepillo, ducha y canales de TV). Para comprobar el renderizado y el control del ratón se necesita además un navegador con WebGL.
+La prueba sin dependencias comprueba la conectividad de las habitaciones, la selección y el cambio de estado de las interacciones, y las transiciones de cama y PC. Para comprobar el renderizado y el control del ratón se necesita además un navegador con WebGL.

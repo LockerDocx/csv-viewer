@@ -13,6 +13,25 @@ class HouseBuilder {
       white: new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.65 }),
       metal: new THREE.MeshStandardMaterial({ color: 0xa7aaa6, metalness: 0.75, roughness: 0.3 })
     };
+    // Household simulation state shared by kitchen, bathroom and living room.
+    this.sim = {
+      carrying: null,                                   // {name, cooked}
+      pan: { content: null, cooking: false, elapsed: 0 },
+      plate: { held: false, content: null },
+      toilet: { lidOpen: false, dirty: false },
+      showering: false,
+      tv: { on: false, channel: 0 }
+    };
+    this.channels = [
+      { name: 'Telenoticias 24h', sky: '#12233d', accent: '#e8b23a' },
+      { name: 'Deportes: Liga', sky: '#1d3a1f', accent: '#7ddc6a' },
+      { name: 'Cine Clásico', sky: '#2b1420', accent: '#d08098' },
+      { name: 'Documental: Océanos', sky: '#0d2c44', accent: '#7cc7e8' },
+      { name: 'Música Retro', sky: '#26103d', accent: '#b48ae8' }
+    ];
+    this.notify = (message) => {
+      if (typeof window.retroNotify === 'function') window.retroNotify(message);
+    };
   }
 
   box(x, y, z, w, h, d, material, parent = this.scene) {
@@ -131,67 +150,38 @@ class HouseBuilder {
     for (const x of [-1.15, -0.45]) for (const z of [5.65, 6.55]) this.box(x, 0.22, z, 0.06, 0.44, 0.06, m.wood);
     this.box(-0.8, 0.51, 6.15, 0.25, 0.035, 0.32, m.dark);
     this.obstacle(-0.8, 6.1, 0.9, 1.15);
-    // TV cabinet and switchable screen facing the sofa.
+    // TV cabinet and multi-channel screen facing the sofa.
     this.box(2.9, 0.35, 6.2, 0.7, 0.7, 1.8, m.wood);
     this.obstacle(2.9, 6.2, 0.7, 1.8);
     this.box(2.96, 1.2, 6.2, 0.12, 0.9, 1.45, m.dark);
-    const screenMat = new THREE.MeshBasicMaterial({ color: 0x151c20 });
-    this.box(2.89, 1.2, 6.2, 0.015, 0.76, 1.3, screenMat);
-    // Real TV channels: the screen shows a program frame and the schedule is announced.
-    const channels = [
-      { name: 'Canal 1 — Noticias', bg: '#1d3a5f', text: 'INFORMATIVO 21H', accent: '#e2b23a' },
-      { name: 'Canal 2 — Deportes', bg: '#2e6b33', text: 'FÚTBOL EN DIRECTO', accent: '#ffffff' },
-      { name: 'Canal 3 — Cine', bg: '#4a2350', text: 'SESIÓN DOBLE', accent: '#e0729a' },
-      { name: 'Canal 4 — Documentales', bg: '#22556b', text: 'PLANETA SALVAJE', accent: '#7fd4c1' }
-    ];
-    let tvOn = false;
-    let channel = 0;
-    let tvTexture = null;
+    this.tvCanvas = null;
+    this.tvTexture = null;
     if (typeof document !== 'undefined' && document.createElement) {
-      const cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 192;
-      const drawChannel = () => {
-        const ctx = cv.getContext('2d');
-        const ch = channels[channel];
-        ctx.fillStyle = ch.bg;
-        ctx.fillRect(0, 0, 256, 192);
-        ctx.fillStyle = ch.accent;
-        ctx.fillRect(10, 140, 236, 40);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 26px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(ch.text, 128, 76);
-        ctx.fillStyle = '#101418';
-        ctx.font = 'bold 16px monospace';
-        ctx.fillText(ch.name, 128, 166);
-        // Static-ish scan noise for a live feel.
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        for (let y = 0; y < 192; y += 3) ctx.fillRect(0, y, 256, 1);
-        if (tvTexture) tvTexture.needsUpdate = true;
-      };
-      tvTexture = new THREE.CanvasTexture(cv);
-      screenMat.map = tvTexture;
-      screenMat.color.setHex(0xffffff);
-      drawChannel();
-      this.tvDrawChannel = drawChannel;
-      this.tvChannels = channels;
-    }
-    this.interaction(2.8, 6.2, 1.55, () => {
-      if (!tvOn) return 'Encender televisor';
-      return (this.tvChannels ? `Cambiar de canal (${this.tvChannels[channel].name})` : 'Apagar televisor');
-    }, () => {
-      if (!tvOn) {
-        tvOn = true;
-        if (this.tvDrawChannel) this.tvDrawChannel();
-        screenMat.color.setHex(this.tvDrawChannel ? 0xffffff : 0x416b79);
-      } else if (this.tvDrawChannel) {
-        channel = (channel + 1) % channels.length;
-        this.tvDrawChannel();
-      } else {
-        tvOn = false;
-        screenMat.color.setHex(0x151c20);
+      this.tvCanvas = document.createElement('canvas');
+      this.tvCanvas.width = 320; this.tvCanvas.height = 200;
+      if (THREE.CanvasTexture) {
+        this.tvTexture = new THREE.CanvasTexture(this.tvCanvas);
       }
+    }
+    this.screenMat = new THREE.MeshBasicMaterial({ color: 0x151c20 });
+    if (this.tvTexture) this.screenMat.map = this.tvTexture;
+    this.box(2.89, 1.2, 6.2, 0.015, 0.76, 1.3, this.screenMat);
+    this.interaction(2.8, 6.2, 1.55, () => this.sim.tv.on ? 'Apagar televisor' : 'Encender televisor', () => {
+      this.sim.tv.on = !this.sim.tv.on;
+      if (this.sim.tv.on) { this.drawChannel(this.sim.tv.channel); this.notify(`TV encendida: ${this.channels[this.sim.tv.channel].name}`); }
+      this.screenMat.color.setHex(this.sim.tv.on ? 0xffffff : 0x151c20);
       window.RetroAudio.playClickSound();
+    });
+    this.interactions.push({
+      position: new THREE.Vector3(2.8, 1, 5.4), range: 1.55, multiState: true,
+      label: () => this.sim.tv.on ? `Cambiar canal (${this.channels[this.sim.tv.channel].name})` : 'Encender televisor para ver programas',
+      action: () => {
+        if (!this.sim.tv.on) { this.notify('Enciende primero el televisor'); return; }
+        this.sim.tv.channel = (this.sim.tv.channel + 1) % this.channels.length;
+        this.drawChannel(this.sim.tv.channel);
+        this.notify(`Canal: ${this.channels[this.sim.tv.channel].name}`);
+        window.RetroAudio.playClickSound();
+      }
     });
     // Rug and a potted plant.
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.7), new THREE.MeshStandardMaterial({ map: TextureGenerator.createRugTexture(), roughness: 1 }));
@@ -224,7 +214,7 @@ class HouseBuilder {
     this.box(-1.2, 1.27, 12.44, 0.04, 0.04, 0.24, m.metal);
     const water = this.box(-1.2, 1.11, 12.35, 0.025, 0.28, 0.025, new THREE.MeshBasicMaterial({ color: 0x86cde3, transparent: true, opacity: 0.7 }));
     water.visible = false;
-    // The kitchen faucet itself is owned by the life simulation (see js/life.js).
+    this.interaction(-1.2, 12.2, 1.55, () => water.visible ? 'Cerrar grifo' : 'Abrir grifo', () => { water.visible = !water.visible; window.RetroAudio.playClickSound(); });
     // Stove with four burners.
     this.box(0.1, 0.97, 12.3, 0.7, 0.035, 0.55, m.dark);
     for (const x of [-0.08, 0.28]) for (const z of [12.16, 12.43]) {
@@ -233,7 +223,8 @@ class HouseBuilder {
       burner.position.set(x, 0.995, z);
       this.scene.add(burner);
     }
-    // Fridge with a hinged door that opens without blocking the player.
+    // Fridge with a hinged door that opens without blocking the player,
+    // and real food inside that can be taken out and carried.
     this.box(-2.95, 0.9, 12.23, 0.75, 1.8, 0.08, m.white);
     for (const x of [-3.29, -2.61]) this.box(x, 0.9, 11.85, 0.07, 1.8, 0.85, m.white);
     for (const y of [0.05, 0.62, 1.18, 1.75]) this.box(-2.95, y, 11.85, 0.68, 0.06, 0.8, m.white);
@@ -241,6 +232,35 @@ class HouseBuilder {
     const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), bottleMat);
     bottle.position.set(-2.95, 0.79, 11.84);
     this.scene.add(bottle);
+    const foodMat = { pollo: 0xd8b48f, huevo: 0xf2e3c2, leche: 0xf4f4ee, tomate: 0xc0392b };
+    const foodShapes = {
+      pollo: () => new THREE.SphereGeometry(0.09, 10, 8),
+      huevo: () => new THREE.SphereGeometry(0.045, 8, 8),
+      leche: () => new THREE.BoxGeometry(0.09, 0.18, 0.09),
+      tomate: () => new THREE.SphereGeometry(0.055, 10, 8)
+    };
+    const foodSpots = { pollo: [-2.6, 0.42, 11.5], huevo: [-2.8, 1.02, 11.5], leche: [-3.05, 1.02, 11.5], tomate: [-3.2, 1.58, 11.5] };
+    for (const name of ['pollo', 'huevo', 'leche', 'tomate']) {
+      const mesh = new THREE.Mesh(foodShapes[name](), new THREE.MeshStandardMaterial({ color: foodMat[name], roughness: 0.5 }));
+      mesh.position.set(...foodSpots[name]);
+      this.scene.add(mesh);
+      this.interactions.push({
+        position: new THREE.Vector3(foodSpots[name][0], 1, foodSpots[name][2]), range: 1.7,
+        label: () => (this.sim.carrying && this.sim.carrying.name === name)
+          ? `Devolver ${name} a la nevera`
+          : `Coger ${name} de la nevera`,
+        action: () => {
+          if (this.sim.carrying && this.sim.carrying.name === name) {
+            this.sim.carrying = null;
+            this.notify(`${name} devuelto a la nevera`);
+          } else {
+            this.sim.carrying = { name, cooked: false };
+            this.notify(`Llevas: ${name}`);
+          }
+          window.RetroAudio.playDingSound();
+        }
+      });
+    }
     this.obstacle(-2.95, 11.85, 0.75, 0.85);
     const door = new THREE.Group();
     door.position.set(-3.32, 0, 11.4);
@@ -251,11 +271,140 @@ class HouseBuilder {
     this.interaction(-2.95, 11.4, 1.5, () => open ? 'Cerrar nevera' : 'Abrir nevera', () => {
       open = !open; door.rotation.y = open ? Math.PI / 2 : 0; window.RetroAudio.playClickSound();
     });
+
+    // Frying pan on the stove: put raw food in, wait for it to cook, take it out.
+    const panMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.5, roughness: 0.35 });
+    this.panMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.06, 18), panMat);
+    this.panMesh.position.set(0.1, 1.05, 12.3);
+    this.scene.add(this.panMesh);
+    const panHandle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.04), m.dark);
+    panHandle.position.set(0.34, 1.05, 12.3);
+    this.scene.add(panHandle);
+    this.panFood = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8b48f, roughness: 0.6 }));
+    this.panFood.position.set(0.1, 1.11, 12.3);
+    this.panFood.visible = false;
+    this.scene.add(this.panFood);
+    this.interactions.push({
+      position: new THREE.Vector3(0.1, 1, 11.9), range: 1.5, multiState: true,
+      label: () => {
+        const pan = this.sim.pan;
+        if (pan.content) return pan.cooking ? `${pan.content} cocinándose (${Math.round(pan.elapsed * 100 / 6)}%)` : `Sacar ${pan.content} de la sartén`;
+        if (this.sim.carrying && !this.sim.carrying.cooked) return `Poner ${this.sim.carrying.name} a cocinar`;
+        if (this.sim.carrying) return `${this.sim.carrying.name} ya está cocinado`;
+        return 'Sartén vacía';
+      },
+      action: () => {
+        const pan = this.sim.pan;
+        if (pan.content) {
+          const cooked = pan.content;
+          this.sim.carrying = { name: cooked, cooked: !pan.cooking };
+          pan.content = null; pan.cooking = false; pan.elapsed = 0;
+          this.panFood.visible = false;
+          this.notify(`Llevas: ${this.sim.carrying.name}${this.sim.carrying.cooked ? ' (cocinado)' : ''}`);
+        } else if (this.sim.carrying && !this.sim.carrying.cooked) {
+          pan.content = this.sim.carrying.name;
+          pan.cooking = true; pan.elapsed = 0;
+          this.sim.carrying = null;
+          this.panFood.visible = true;
+          window.RetroAudio.playSizzleSound();
+          this.notify(`${pan.content} cocinándose en la sartén...`);
+        } else {
+          this.notify(this.sim.carrying ? 'Eso ya está cocinado' : 'Coge algo crudo de la nevera primero');
+        }
+        window.RetroAudio.playClickSound();
+      }
+    });
+
+    // A plate on the counter: pick it up, serve cooked food, eat at the table.
+    this.plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.025, 20), m.white);
+    this.plateMesh.position.set(-0.2, 0.98, 12.2);
+    this.scene.add(this.plateMesh);
+    this.plateFood = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8b48f, roughness: 0.6 }));
+    this.plateFood.position.set(-0.2, 1.01, 12.2);
+    this.plateFood.visible = false;
+    this.scene.add(this.plateFood);
+    this.interactions.push({
+      position: new THREE.Vector3(-0.2, 1, 11.9), range: 1.5, multiState: true,
+      label: () => {
+        if (this.sim.plate.held) return this.sim.plate.content ? `Poner ${this.sim.plate.content} del plato en la mesa` : 'Dejar el plato';
+        if (this.sim.plate.content) return `Coger el plato (con ${this.sim.plate.content})`;
+        return 'Coger un plato limpio';
+      },
+      action: () => {
+        const plate = this.sim.plate;
+        if (plate.held) {
+          if (plate.content && this.sim.carrying) { this.notify('Tienes las manos ocupadas'); return; }
+          plate.held = false;
+          this.plateMesh.visible = true;
+          this.notify(plate.content ? `Plato con ${plate.content} servido` : 'Plato dejado');
+        } else {
+          if (this.sim.carrying && !plate.content) { this.notify('Primero deja lo que llevas'); return; }
+          plate.held = true;
+          this.plateMesh.visible = false;
+          this.notify(plate.content ? `Llevas un plato con ${plate.content}` : 'Llevas un plato limpio');
+        }
+        window.RetroAudio.playClickSound();
+      }
+    });
+    // One plate interaction: pick it up, serve carried cooked food, put it down.
+    this.interactions.push({
+      position: new THREE.Vector3(-0.2, 1, 12.0), range: 1.5, multiState: true,
+      label: () => {
+        const plate = this.sim.plate, carrying = this.sim.carrying;
+        if (plate.held && !plate.content && carrying && carrying.cooked) return `Servir ${carrying.name} en el plato`;
+        if (plate.held) return plate.content ? `Dejar el plato (con ${plate.content})` : 'Dejar el plato';
+        if (plate.content) return `Coger el plato (con ${plate.content})`;
+        if (carrying && carrying.cooked) return 'Servir comida en un plato y cogerlo';
+        return 'Coger un plato limpio';
+      },
+      action: () => {
+        const plate = this.sim.plate, carrying = this.sim.carrying;
+        if (plate.held) {
+          if (!plate.content && carrying && carrying.cooked) {
+            plate.content = `${carrying.name} cocinado`;
+            this.plateFood.visible = true;
+            this.plateFood.material.color.setHex(0x9c6b3c);
+            this.sim.carrying = null;
+            this.notify(`Servido: ${plate.content}`);
+          } else {
+            plate.held = false;
+            this.plateMesh.visible = true;
+            this.notify(plate.content ? `Plato con ${plate.content} servido` : 'Plato dejado');
+          }
+        } else {
+          if (carrying && !carrying.cooked && !plate.content) { this.notify('Primero cocina lo que llevas'); return; }
+          if (carrying && carrying.cooked) {
+            plate.held = true; plate.content = `${carrying.name} cocinado`;
+            this.plateFood.visible = true;
+            this.plateFood.material.color.setHex(0x9c6b3c);
+            this.sim.carrying = null;
+            this.notify(`Servido: ${plate.content}`);
+          } else {
+            plate.held = true;
+            this.plateMesh.visible = false;
+            this.notify(plate.content ? `Llevas un plato con ${plate.content}` : 'Llevas un plato limpio');
+          }
+        }
+        window.RetroAudio.playClickSound();
+      }
+    });
     // Small dining table with stools, placed away from the route.
     this.box(1.9, 0.76, 10.9, 1.1, 0.07, 1.0, m.wood);
     for (const x of [1.45, 2.35]) for (const z of [10.5, 11.3]) this.box(x, 0.37, z, 0.06, 0.74, 0.06, m.wood);
     this.obstacle(1.9, 10.9, 1.1, 1.0);
     this.box(1.9, 0.83, 10.9, 0.22, 0.08, 0.22, m.white);
+    // Eat whatever the plate holds while sitting at the table.
+    this.interactions.push({
+      position: new THREE.Vector3(1.9, 1, 10.9), range: 1.5, multiState: true,
+      label: () => (this.sim.plate.held && this.sim.plate.content) ? `Comer ${this.sim.plate.content}` : 'Trae un plato con comida para comer aquí',
+      action: () => {
+        if (!this.sim.plate.held || !this.sim.plate.content) { this.notify('Necesitas un plato con comida en las manos'); return; }
+        this.notify(`Qué rico: ${this.sim.plate.content} 😋`);
+        this.sim.plate.content = null;
+        this.plateFood.visible = false;
+        window.RetroAudio.playDingSound();
+      }
+    });
   }
 
   buildBathroom() {
@@ -270,6 +419,76 @@ class HouseBuilder {
     this.box(5.85, 0.25, 12.1, 0.55, 0.5, 0.75, m.white);
     this.box(5.85, 0.67, 12.5, 0.58, 0.65, 0.22, m.white);
     this.obstacle(5.85, 12.1, 0.6, 0.85);
+
+    // Toilet with working lid, use, flush and a dirt state you must clean.
+    this.box(5.85, 0.2, 11.1, 0.5, 0.4, 0.7, m.white);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.15, 0.16, 16), m.white);
+    bowl.position.set(5.85, 0.48, 11.0);
+    this.scene.add(bowl);
+    this.obstacle(5.85, 11.1, 0.55, 0.75);
+    const lid = new THREE.Group();
+    lid.position.set(5.85, 0.56, 11.32);
+    const seat = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 18), m.white);
+    seat.rotation.x = Math.PI / 2;
+    seat.position.z = -0.16;
+    lid.add(seat);
+    const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 18), m.white);
+    cover.position.z = -0.16;
+    lid.add(cover);
+    this.scene.add(lid);
+    lid.rotation.x = Math.PI / 2; // starts closed
+    this.interactions.push({
+      position: new THREE.Vector3(5.85, 1, 11.5), range: 1.35,
+      label: () => this.sim.toilet.lidOpen ? 'Cerrar la tapa del retrete' : 'Levantar la tapa del retrete',
+      action: () => {
+        this.sim.toilet.lidOpen = !this.sim.toilet.lidOpen;
+        lid.rotation.x = this.sim.toilet.lidOpen ? 0 : Math.PI / 2;
+        window.RetroAudio.playClickSound();
+      }
+    });
+    const stain = new THREE.Mesh(new THREE.CircleGeometry(0.09, 12), new THREE.MeshStandardMaterial({ color: 0x6b4a26, roughness: 0.9 }));
+    stain.rotation.x = -Math.PI / 2;
+    stain.position.set(5.85, 0.56, 10.98);
+    stain.visible = false;
+    this.scene.add(stain);
+    this.interactions.push({
+      position: new THREE.Vector3(6.1, 1, 10.8), range: 1.3, multiState: true,
+      label: () => this.sim.toilet.lidOpen ? 'Usar el retrete' : 'Levanta la tapa para usar el retrete',
+      action: () => {
+        if (!this.sim.toilet.lidOpen) { this.notify('Primero levanta la tapa'); return; }
+        if (Math.random() < 0.65) {
+          this.sim.toilet.dirty = true;
+          stain.visible = true;
+          this.notify('Has usado el retrete... y ha quedado sucio 😬');
+        } else {
+          this.notify('Has usado el retrete');
+        }
+        window.RetroAudio.playClickSound();
+      }
+    });
+    this.interactions.push({
+      position: new THREE.Vector3(5.6, 1, 10.8), range: 1.4, multiState: true,
+      label: () => 'Tirar de la cadena',
+      action: () => {
+        window.RetroAudio.playFlushSound();
+        this.notify('¡Cisterna vaciada!');
+      }
+    });
+    const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x8b9a46 }));
+    brush.position.set(6.5, 0.2, 10.4);
+    this.scene.add(brush);
+    this.interactions.push({
+      position: new THREE.Vector3(6.5, 1, 10.4), range: 1.3, multiState: true,
+      label: () => this.sim.toilet.dirty ? 'Limpiar el retrete con el cepillo' : 'El retrete está limpio',
+      action: () => {
+        if (!this.sim.toilet.dirty) { this.notify('El retrete ya está limpio'); return; }
+        this.sim.toilet.dirty = false;
+        stain.visible = false;
+        window.RetroAudio.playWaterFillSound();
+        this.notify('Has frotado el retrete con el cepillo: brillante ✨');
+      }
+    });
+
     // Shower tray and translucent screen.
     this.box(4.1, 0.06, 12.0, 1.1, 0.12, 1.3, m.white);
     const screen = new THREE.MeshStandardMaterial({ color: 0xb6cbd0, transparent: true, opacity: 0.3, roughness: 0.25 });
@@ -282,10 +501,105 @@ class HouseBuilder {
     }
     spray.visible = false;
     this.scene.add(spray);
+    this.spray = spray;
     this.interaction(3.9, 12.3, 1.5, () => spray.visible ? 'Cerrar ducha' : 'Abrir ducha', () => {
       spray.visible = !spray.visible;
       window.RetroAudio.playClickSound();
     });
+    // Step in to actually shower; step out when done.
+    this.interactions.push({
+      position: new THREE.Vector3(4.1, 1, 12.0), range: 1.2, multiState: true,
+      label: () => this.sim.showering ? 'Salir de la ducha' : (spray.visible ? 'Ducharse' : 'Abre la ducha para ducharte'),
+      action: () => {
+        if (!spray.visible) { this.notify('Abre primero la ducha'); return; }
+        this.sim.showering = !this.sim.showering;
+        window.RetroAudio.setShowerSound(this.sim.showering);
+        this.notify(this.sim.showering ? '💧 Duchándote... qué a gusto' : 'Sales de la ducha, toalla por favor');
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ TV picture
+  drawChannel(index) {
+    if (!this.tvCanvas || !this.tvTexture) return;
+    const ctx = this.tvCanvas.getContext('2d');
+    const channel = this.channels[index];
+    const w = this.tvCanvas.width, h = this.tvCanvas.height;
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, channel.sky);
+    grad.addColorStop(1, '#05080d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    // Channel logo badge.
+    ctx.fillStyle = channel.accent;
+    ctx.fillRect(10, 10, 74, 22);
+    ctx.fillStyle = '#0a0a0a';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(`CANAL ${index + 1}`, 16, 26);
+    // Program art per genre.
+    ctx.fillStyle = channel.accent;
+    if (channel.name.includes('Telenoticias')) {
+      ctx.fillRect(0, h - 44, w, 34);
+      ctx.fillStyle = '#0d1520';
+      ctx.font = 'bold 15px monospace';
+      ctx.fillText('ÚLTIMA HORA', 14, h - 20);
+      for (let i = 0; i < 3; i++) ctx.fillRect(60 + i * 70, 70, 50, 34);
+    } else if (channel.name.includes('Deportes')) {
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2 - 6, 40, 0, Math.PI * 2);
+      ctx.strokeStyle = channel.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillText('⚽ EN DIRECTO', w / 2 - 55, h - 16);
+    } else if (channel.name.includes('Cine')) {
+      ctx.fillStyle = '#000';
+      for (let i = 0; i < 6; i++) ctx.fillRect(0, i * 34, w, 12);
+      ctx.fillStyle = channel.accent;
+      ctx.font = '16px monospace';
+      ctx.fillText('★ AHORA: "NOCHE DE ESTRENO"', 30, h / 2);
+    } else if (channel.name.includes('Océanos')) {
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(40 + i * 45, 60 + (i % 3) * 30, 12 + (i % 2) * 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.font = '14px monospace';
+      ctx.fillText('PLANETA AZUL', 20, h - 16);
+    } else {
+      for (let i = 0; i < 5; i++) {
+        ctx.fillRect(30 + i * 40, h / 2 - 10 - (i % 2) * 24, 8, 20 + (i % 2) * 24);
+      }
+      ctx.font = '14px monospace';
+      ctx.fillText('♪ TOP 40 RETRO ♪', 30, h - 16);
+    }
+    // CRT scanlines.
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+    this.tvTexture.needsUpdate = true;
+  }
+
+  // ---------------------------------------------------------- frame update
+  update(delta) {
+    const pan = this.sim.pan;
+    if (pan.cooking && pan.content) {
+      pan.elapsed += delta;
+      if (this.panFood) {
+        // The food darkens as it cooks.
+        const t = Math.min(1, pan.elapsed / 6);
+        this.panFood.material.color.setHex(t > 0.9 ? 0x8a5a2b : 0xd8b48f);
+        this.panFood.position.y = 1.11 + Math.abs(Math.sin(pan.elapsed * 8)) * 0.012;
+      }
+      if (pan.elapsed >= 6) {
+        pan.cooking = false;
+        window.RetroAudio.playDingSound();
+        this.notify(`${pan.content} está listo 🍳`);
+      }
+    }
+    if (this.sim.showering && this.spray) {
+      this.spray.children.forEach((drop, i) => {
+        drop.position.y = 1.16 - ((performance.now() / 1000 * 1.4 + i * 0.19) % 1.3);
+      });
+    }
   }
 }
 
