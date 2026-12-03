@@ -190,6 +190,23 @@
       pointer-events: none;
     }
 
+    #hud-status, #hud-carry {
+      position: absolute;
+      top: 64px;
+      left: 20px;
+      z-index: 20;
+      padding: 5px 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.72);
+      color: #a7c0b6;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+      white-space: pre;
+    }
+    #hud-carry { top: 98px; color: #f5c66a; }
+
     /* Audio Mute Button */
     #mute-btn {
       position: absolute;
@@ -545,6 +562,8 @@
     </div>
 
     <div id="room-name" aria-live="polite">Dormitorio</div>
+    <div id="hud-status" aria-live="polite"></div>
+    <div id="hud-carry" aria-live="polite"></div>
 
     <!-- In-Game Controls HUD -->
     <div id="hud-controls">
@@ -628,6 +647,8 @@
 
   <!-- Game Scripts -->
   <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/life.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/house.js"></script>
   <script src="js/room.js"></script>

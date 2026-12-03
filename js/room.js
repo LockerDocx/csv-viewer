@@ -26,6 +26,7 @@ class RoomBuilder {
     this.buildDecorations();
     this.setupLighting();
     new HouseBuilder(this.scene, this.colliders, this.interactiveObjects).build();
+    this.life = new HouseLife(this.scene, this.interactiveObjects, this.colliders);
 
     return {
       colliders: this.colliders,
@@ -33,7 +34,8 @@ class RoomBuilder {
       bed: this.interactiveBed,
       interactions: this.interactiveObjects,
       dynamicScreen: this.dynamicScreen,
-      update: (time) => this.update(time)
+      life: this.life,
+      update: (time, delta) => this.update(time, delta)
     };
   }
 
@@ -197,7 +199,12 @@ class RoomBuilder {
     this.interactiveObjects.push({
       position: new THREE.Vector3(-3.25, 1.5, 0.2), range: 1.6,
       label: () => open ? 'Cerrar ventana' : 'Abrir ventana',
-      action: () => { open = !open; leaf.rotation.y = open ? Math.PI / 3 : 0; window.RetroAudio.playClickSound(); }
+      action: () => {
+        open = !open;
+        leaf.rotation.y = open ? Math.PI / 3 : 0;
+        if (window.RetroCity) window.RetroCity.setWindowOpen(open);
+        window.RetroAudio.playClickSound();
+      }
     });
   }
 
@@ -877,7 +884,10 @@ class RoomBuilder {
     this.scene.add(moonLight.target);
   }
 
-  update(time) {
+  update(time, delta = 0) {
+    if (this.life) {
+      this.life.update(delta, time);
+    }
     if (this.dynamicScreen) {
       this.dynamicScreen.update(time);
     }

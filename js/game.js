@@ -62,7 +62,8 @@ class RetroGame {
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Cap pixel ratio: keeps the frame budget on 1080p+ displays for a stable 60fps.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -71,6 +72,9 @@ class RetroGame {
     // 3. Build Room & Environment
     const roomBuilder = new RoomBuilder(this.scene);
     this.room = roomBuilder.build();
+
+    // Living exterior world (day/night cycle, traffic) seen through the window.
+    this.world = new WorldEnvironment(this.scene);
 
     // 4. Setup First Person Player
     this.player = new FPSPlayer(this.camera, this.canvas, this.room.colliders, this.room.chair, this.room.bed, this.room.interactions);
@@ -215,7 +219,22 @@ class RetroGame {
     }
 
     if (this.room) {
-      this.room.update(time);
+      this.room.update(time, delta);
+
+      // Needs HUD (hunger / hygiene / bladder), carried item and feedback toasts.
+      const status = document.getElementById('hud-status');
+      const carry = document.getElementById('hud-carry');
+      if (this.room.life) {
+        const life = this.room.life;
+        if (status) status.textContent = life.statusText();
+        if (carry) {
+          carry.textContent = life.carryingText() || life.toast || '';
+          if (life.toast) {
+            life._toastTime = (life._toastTime || 0) + delta;
+            if (life._toastTime > 3.5) { life.toast = null; life._toastTime = 0; }
+          }
+        }
+      }
     }
 
     // Render 3D Scene

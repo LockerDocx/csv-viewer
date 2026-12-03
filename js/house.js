@@ -137,10 +137,60 @@ class HouseBuilder {
     this.box(2.96, 1.2, 6.2, 0.12, 0.9, 1.45, m.dark);
     const screenMat = new THREE.MeshBasicMaterial({ color: 0x151c20 });
     this.box(2.89, 1.2, 6.2, 0.015, 0.76, 1.3, screenMat);
+    // Real TV channels: the screen shows a program frame and the schedule is announced.
+    const channels = [
+      { name: 'Canal 1 — Noticias', bg: '#1d3a5f', text: 'INFORMATIVO 21H', accent: '#e2b23a' },
+      { name: 'Canal 2 — Deportes', bg: '#2e6b33', text: 'FÚTBOL EN DIRECTO', accent: '#ffffff' },
+      { name: 'Canal 3 — Cine', bg: '#4a2350', text: 'SESIÓN DOBLE', accent: '#e0729a' },
+      { name: 'Canal 4 — Documentales', bg: '#22556b', text: 'PLANETA SALVAJE', accent: '#7fd4c1' }
+    ];
     let tvOn = false;
-    this.interaction(2.8, 6.2, 1.55, () => tvOn ? 'Apagar televisor' : 'Encender televisor', () => {
-      tvOn = !tvOn;
-      screenMat.color.setHex(tvOn ? 0x416b79 : 0x151c20);
+    let channel = 0;
+    let tvTexture = null;
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 192;
+      const drawChannel = () => {
+        const ctx = cv.getContext('2d');
+        const ch = channels[channel];
+        ctx.fillStyle = ch.bg;
+        ctx.fillRect(0, 0, 256, 192);
+        ctx.fillStyle = ch.accent;
+        ctx.fillRect(10, 140, 236, 40);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(ch.text, 128, 76);
+        ctx.fillStyle = '#101418';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText(ch.name, 128, 166);
+        // Static-ish scan noise for a live feel.
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        for (let y = 0; y < 192; y += 3) ctx.fillRect(0, y, 256, 1);
+        if (tvTexture) tvTexture.needsUpdate = true;
+      };
+      tvTexture = new THREE.CanvasTexture(cv);
+      screenMat.map = tvTexture;
+      screenMat.color.setHex(0xffffff);
+      drawChannel();
+      this.tvDrawChannel = drawChannel;
+      this.tvChannels = channels;
+    }
+    this.interaction(2.8, 6.2, 1.55, () => {
+      if (!tvOn) return 'Encender televisor';
+      return (this.tvChannels ? `Cambiar de canal (${this.tvChannels[channel].name})` : 'Apagar televisor');
+    }, () => {
+      if (!tvOn) {
+        tvOn = true;
+        if (this.tvDrawChannel) this.tvDrawChannel();
+        screenMat.color.setHex(this.tvDrawChannel ? 0xffffff : 0x416b79);
+      } else if (this.tvDrawChannel) {
+        channel = (channel + 1) % channels.length;
+        this.tvDrawChannel();
+      } else {
+        tvOn = false;
+        screenMat.color.setHex(0x151c20);
+      }
       window.RetroAudio.playClickSound();
     });
     // Rug and a potted plant.
@@ -174,7 +224,7 @@ class HouseBuilder {
     this.box(-1.2, 1.27, 12.44, 0.04, 0.04, 0.24, m.metal);
     const water = this.box(-1.2, 1.11, 12.35, 0.025, 0.28, 0.025, new THREE.MeshBasicMaterial({ color: 0x86cde3, transparent: true, opacity: 0.7 }));
     water.visible = false;
-    this.interaction(-1.2, 12.2, 1.55, () => water.visible ? 'Cerrar grifo' : 'Abrir grifo', () => { water.visible = !water.visible; window.RetroAudio.playClickSound(); });
+    // The kitchen faucet itself is owned by the life simulation (see js/life.js).
     // Stove with four burners.
     this.box(0.1, 0.97, 12.3, 0.7, 0.035, 0.55, m.dark);
     for (const x of [-0.08, 0.28]) for (const z of [12.16, 12.43]) {

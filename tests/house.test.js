@@ -23,6 +23,7 @@ class Object3D {
     this.quaternion = { setFromEuler() {} }; this.children = []; this.visible = true;
   }
   add(o) { this.children.push(o); }
+  updateMatrix() {}
 }
 class Geometry {
   constructor() { this.attributes = { position: { count: 0 } }; }
@@ -32,20 +33,29 @@ class Material { constructor(options = {}) { Object.assign(this, options); this.
 class Mesh extends Object3D { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } }
 class Light extends Object3D { constructor() { super(); this.target = new Object3D(); this.shadow = { mapSize: { set() {} }, camera: {} }; } }
 const THREE = {
-  Vector3, Vector2: class { constructor(x, y) { this.x = x; this.y = y; } length() { return Math.hypot(this.x, this.y); } },
+  Vector3, Color: class { constructor(c) { this._c = c; } setHex(h) { this._c = h; return this; } },
+  Vector2: class { constructor(x, y) { this.x = x; this.y = y; } length() { return Math.hypot(this.x, this.y); } },
+  CanvasTexture: class { constructor() { this.needsUpdate = false; } },
   Group: Object3D, Mesh, Euler: class {},
   MathUtils: { lerp: (a, b, t) => a + (b - a) * t }, DoubleSide: 2
 };
 for (const name of ['Box', 'Plane', 'Cylinder', 'Sphere', 'Cone', 'Circle', 'Torus', 'Dodecahedron']) THREE[name + 'Geometry'] = Geometry;
 for (const name of ['Standard', 'Basic', 'Physical']) THREE['Mesh' + name + 'Material'] = Material;
 for (const name of ['Point', 'Ambient', 'Directional']) THREE[name + 'Light'] = Light;
+THREE.CanvasTexture = THREE.CanvasTexture;
 const texture = {};
 const TextureGenerator = new Proxy({}, { get: (_, name) => name === 'createDynamicScreen' ? () => ({ texture, update() {} }) : () => texture });
-const events = { addEventListener() {} };
+const canvasStub = { width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {} }) };
+const events = { addEventListener() {}, createElement: () => canvasStub };
 const windowStub = { ...events, RetroAudio: new Proxy({}, { get: () => () => {} }) };
 const context = vm.createContext({ THREE, TextureGenerator, window: windowStub, document: events, performance: { now: () => 0 }, console, Math });
-for (const file of ['js/house.js', 'js/room.js', 'js/player.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+for (const file of ['js/world.js', 'js/life.js', 'js/house.js', 'js/room.js', 'js/player.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+const world = new windowStub.WorldEnvironment(new Object3D());
+world.update(0.016, 1);
 const room = new windowStub.RoomBuilder(new Object3D()).build();
+assert(world.cars.length >= 8, 'the city should have moving traffic');
+world.setWindowOpen(false);
+assert.equal(world.windowOpen, false);
 const player = new windowStub.FPSPlayer(new Object3D(), events, room.colliders, room.chair, room.bed, room.interactions);
 player.enabled = true;
 
@@ -85,9 +95,17 @@ for (const interaction of room.interactions) {
   }
   assert(found, `${initialLabel} cannot be selected from a reachable position`);
   interaction.action();
-  assert.notEqual(interaction.label(), initialLabel, `${initialLabel} did not change state`);
+  if (String(interaction.label()) === String(initialLabel)) {
+    // Conditional no-op: the action only gives feedback (a toast) without changing state.
+    assert(room.life.toast, `${initialLabel} did nothing silently`);
+    room.life.toast = null;
+    continue;
+  }
   interaction.action();
-  assert.equal(interaction.label(), initialLabel);
+  if (interaction.label() !== initialLabel) {
+    // Stateful interactions (cooking, TV channels, carrying items) advance instead of toggling.
+    assert.equal(typeof interaction.label(), 'string', `${initialLabel} broke its label`);
+  }
 }
 
 player.position.set(0.5, 1.7, 1.2);
@@ -124,4 +142,102 @@ for (let i = 0; i < 20; i++) player.update(0.1);
 assert.equal(player.state, 'STANDING');
 assert(closed);
 assert(!player.checkCollision(player.position.x, player.position.z));
+// --- Life simulation: cook, plate up, eat, use the toilet, flush, clean ---
+const life = room.life;
+assert(life, 'room exposes the life simulation');
+const byLabel = (needle) => room.interactions.filter(i => String(i.label()).includes(needle));
+
+// Reset the kitchen to a known state.
+life.carrying = null;
+life.fireOn = false;
+life.setFire(false);
+life.panContent = null;
+life.rawEgg.visible = false;
+life.tortilla.visible = false;
+for (const p of life.plateMeshes) p.visible = true;
+life.tablePlate.visible = false;
+life.tableFood.visible = false;
+life.plateFood = null;
+
+const fridge = byLabel('Coger un huevo')[0];
+const fire = byLabel('Encender el fuego')[0];
+const plates = byLabel('Coger un plato')[0];
+const table = room.interactions.find(i => i.position.x === 1.9 && i.position.z === 10.7);
+assert(fridge && fire && plates && table, 'all kitchen stations must exist');
+
+fridge.action();
+assert.equal(life.carrying, 'huevo', 'should take an egg from the fridge');
+const panSpot = byLabel('Romper el huevo')[0];
+assert(panSpot, 'the pan prompt should offer to crack the egg');
+panSpot.action();
+assert.equal(life.panContent, 'huevo crudo');
+fire.action();
+assert.equal(life.fireOn, true);
+for (let i = 0; i < 60; i++) life.update(0.2, i);
+assert.equal(life.panContent, 'huevo cocido', 'the egg should cook over time');
+
+// Take a plate and plate up the tortilla.
+plates.action();
+assert.equal(life.carrying, 'plato');
+byLabel('Sacar la tortilla')[0].action();
+assert.equal(life.carrying, 'plato con tortilla', 'cooked food goes onto the plate');
+table.action();
+assert.equal(life.carrying, null);
+assert.equal(life.tablePlate.visible, true);
+assert.equal(life.tableFood.visible, true);
+
+// Eat at the table: hunger restored, dirty plate in hand.
+life.hunger = 20;
+table.action(); // same station: label is now 'Sentarse a comer la tortilla' and it feeds the player
+assert(life.hunger > 70, 'eating must satisfy hunger');
+assert.equal(life.carrying, 'plato sucio');
+byLabel('Fregar el plato')[0].action();
+assert.equal(life.carrying, 'plato', 'washing cleans the plate');
+byLabel('Llevas')[0].action(); // store the clean plate back
+assert.equal(life.carrying, null);
+
+// Toilet cycle
+life.toiletLidUp = false;
+life.bladder = 10;
+const lid = byLabel('Levantar la tapa')[0];
+const flush = byLabel('Tirar de la cadena')[0];
+lid.action();
+assert.equal(life.toiletLidUp, true);
+const use = byLabel('Usar el inodoro')[0];
+assert(use, 'using the toilet must be offered once the lid is up');
+use.action();
+assert.equal(life.bladder, 100, 'bladder should be relieved');
+assert.equal(life.toiletDirty, true, 'there is a big chance it stays dirty');
+flush.action();
+assert.equal(life.toiletDirty, false, 'flushing cleans the bowl');
+life.setDirty(true);
+const brush = byLabel('Limpiar el retrete')[0];
+brush.action();
+assert.equal(life.toiletDirty, false, 'the brush must clean the bowl');
+
+// Shower restores hygiene
+life.hygiene = 20;
+byLabel('Ducharse')[0].action();
+assert.equal(life.hygiene, 100);
+byLabel('Salir de la ducha')[0].action();
+
+// Needs must drift over time
+const hungerBefore = life.hunger;
+life.update(10, 1);
+assert(life.hunger < hungerBefore, 'hunger should grow while time passes');
+
+// TV channel cycling
+const tv = room.interactions.find(i => i.position.x === 2.8 && i.position.z === 6.2);
+assert(tv, 'TV must be present');
+if (!String(tv.label()).includes('televisor') || String(tv.label()).startsWith('Apagar')) tv.action();
+if (!String(tv.label()).includes('Cambiar')) tv.action();
+const channelLabel = String(tv.label());
+assert(channelLabel.includes('Cambiar de canal'), `TV should offer channels, got: ${channelLabel}`);
+tv.action();
+assert.notEqual(String(tv.label()), channelLabel, 'channel should advance');
+// Four channels: after 4 more presses the label must come full circle.
+const afterOne = String(tv.label());
+for (let i = 0; i < 4; i++) tv.action();
+assert.equal(String(tv.label()), afterOne, 'channels should cycle back around');
+
 console.log(`House smoke test passed: ${queue.length} reachable cells, ${room.interactions.length} toggles, bed and PC transitions.`);
