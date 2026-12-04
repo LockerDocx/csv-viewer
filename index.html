@@ -556,6 +556,169 @@
       }
     }
 
+
+    /* =========================================================================
+       LUNA: COMPAÑERA INFLABLE (INTERACCIONES APTAS PARA TODOS LOS PÚBLICOS)
+       ========================================================================= */
+    #companion-panel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      width: min(440px, calc(100vw - 36px));
+      background: linear-gradient(160deg, rgba(31, 24, 40, 0.97), rgba(19, 20, 31, 0.97));
+      border: 2px solid #c77d9d;
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 26px rgba(232, 130, 165, 0.22);
+      padding: 22px;
+      color: #f7edf2;
+      pointer-events: auto;
+    }
+
+    #companion-panel .companion-title {
+      font-family: 'Silkscreen', monospace;
+      font-size: 19px;
+      color: #ffb3c8;
+      margin-bottom: 6px;
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+
+    #companion-panel .companion-sub {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #d6bdca;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    #companion-panel .companion-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .companion-option {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 179, 200, 0.45);
+      color: #fff;
+      border-radius: 9px;
+      padding: 13px 10px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: center;
+      transition: transform 0.12s, background 0.12s, border-color 0.12s;
+    }
+
+    .companion-option:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 179, 200, 0.15);
+      border-color: #ffb3c8;
+    }
+
+    .companion-option .emoji { font-size: 24px; }
+    .companion-option small { color: #d6bdca; font-size: 10px; }
+
+    #companion-close {
+      margin-top: 14px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid #6f5b6a;
+      color: #d6bdca;
+      padding: 9px;
+      border-radius: 7px;
+      font-family: 'IBM Plex Mono', monospace;
+      cursor: pointer;
+    }
+
+    #companion-close:hover { border-color: #ffb3c8; color: #fff; }
+
+    #affection-badge {
+      position: absolute;
+      top: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 5px 13px;
+      border: 1px solid rgba(255, 179, 200, 0.65);
+      border-radius: 999px;
+      background: rgba(31, 24, 40, 0.82);
+      color: #ffc2d1;
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    /* Fundido amable para el beso en la mejilla: no oculta ninguna animación sexual. */
+    #companion-fade {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at center, rgba(255, 214, 224, 0.82), rgba(54, 31, 48, 0.96));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #companion-fade.active { opacity: 1; }
+    #companion-fade .fade-caption {
+      font-family: 'Silkscreen', monospace;
+      color: #fff5f8;
+      font-size: clamp(16px, 2.4vw, 26px);
+      text-shadow: 0 2px 12px rgba(90, 30, 60, 0.6);
+      text-align: center;
+      padding: 0 24px;
+    }
+
+    #activity-status {
+      position: absolute;
+      bottom: 155px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0d1520e8;
+      border: 1px solid var(--cyan);
+      border-radius: 8px;
+      padding: 12px 18px;
+      z-index: 26;
+      text-align: center;
+      pointer-events: none;
+    }
+    #activity-status progress { display: block; width: 100%; margin-top: 8px; accent-color: var(--cyan); }
+    .ending-dialog {
+      margin: auto;
+      width: min(480px, 92vw);
+      max-height: 90vh;
+      overflow: auto;
+      background: #141e2e;
+      border: 1px solid #75849b;
+      border-radius: 12px;
+      color: #e2e8f0;
+      padding: 28px;
+      font: 14px/1.65 'IBM Plex Mono', monospace;
+    }
+    .ending-dialog::backdrop { background: #030810c9; }
+    .ending-dialog h2 { font-size: 22px; margin-bottom: 12px; }
+    .ending-dialog label { display: block; margin: 16px 0; }
+    .ending-dialog button, #skip-ending {
+      font: inherit;
+      padding: 10px 15px;
+      margin: 8px 4px 0 0;
+      border: 1px solid #75849b;
+      border-radius: 6px;
+      background: #22344a;
+      color: white;
+      cursor: pointer;
+    }
+    .ending-dialog button:focus-visible, #skip-ending:focus-visible { outline: 3px solid var(--cyan); }
+    #ending-fade { position: absolute; inset: 0; z-index: 110; background: black; opacity: 0; pointer-events: none; }
+    #skip-ending { position: absolute; bottom: 24px; right: 24px; z-index: 111; }
     .hidden {
       display: none !important;
     }
@@ -598,8 +761,51 @@
     <div id="world-clock">23:42 · Noche</div>
     <div id="carry-badge" class="hidden"></div>
 
+    <div id="activity-status" class="hidden">
+      <span id="activity-label" role="status"></span>
+      <progress id="activity-progress" max="1" value="0" aria-label="Progreso de la acción"></progress>
+    </div>
+    <div id="ending-fade" aria-hidden="true"></div>
+    <button id="skip-ending" class="hidden">Omitir animación</button>
+    <dialog id="window-confirm" class="ending-dialog" aria-labelledby="window-confirm-title" aria-describedby="window-confirm-desc">
+      <h2 id="window-confirm-title">¿Terminar la partida?</h2>
+      <p id="window-confirm-desc">Saltar por la ventana provoca una caída mortal y termina esta partida. Verás una caída breve y un fundido a negro, sin impacto, sangre ni heridas.</p>
+      <label><input type="checkbox" id="ending-reduced-motion"> Solo fundido, sin movimiento de cámara</label>
+      <button id="window-cancel" autofocus>Seguir en casa</button>
+      <button id="window-confirm-btn">Saltar y terminar</button>
+    </dialog>
+    <dialog id="game-over" class="ending-dialog" aria-labelledby="game-over-title" aria-describedby="game-over-desc">
+      <h2 id="game-over-title">Fin de la partida</h2>
+      <p id="game-over-desc">La caída ha sido mortal. Tu recorrido por la casa ha terminado.</p>
+      <button id="restart-btn" autofocus>Volver a empezar</button>
+    </dialog>
+
     <!-- Toast notifications for the house simulation -->
     <div id="hud-toast" class="hidden"></div>
+
+
+    <!-- Luna: compañera inflable adulta, completamente vestida. Solo gestos cariñosos. -->
+    <div id="companion-panel" class="hidden" role="dialog" aria-label="Gestos con Luna">
+      <div class="companion-title">🌙 LUNA</div>
+      <div class="companion-sub">Elige un gesto cariñoso. Luna siempre va vestida y todas las interacciones son aptas para todos los públicos.</div>
+      <div class="companion-grid">
+        <button class="companion-option" data-gesture="saludar">
+          <span class="emoji">👋</span><span>Saludar</span><small>Un gesto con la mano</small>
+        </button>
+        <button class="companion-option" data-gesture="abrazo">
+          <span class="emoji">🤗</span><span>Abrazo</span><small>Cercano y amistoso</small>
+        </button>
+        <button class="companion-option" data-gesture="cumplido">
+          <span class="emoji">🌷</span><span>Cumplido</span><small>Decirle algo bonito</small>
+        </button>
+        <button class="companion-option" data-gesture="beso">
+          <span class="emoji">💗</span><span>Beso en la mejilla</span><small>Con corazones y fundido</small>
+        </button>
+      </div>
+      <button id="companion-close">Volver a caminar</button>
+    </div>
+    <div id="affection-badge" class="hidden">💗 Cariño: 0</div>
+    <div id="companion-fade"><div class="fade-caption">Un beso dulce en la mejilla 💗</div></div>
 
     <!-- In-Game Controls HUD -->
     <div id="hud-controls">
@@ -685,6 +891,7 @@
   <script src="js/audio.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/companion.js"></script>
   <script src="js/house.js"></script>
   <script src="js/room.js"></script>
   <script src="js/player.js"></script>

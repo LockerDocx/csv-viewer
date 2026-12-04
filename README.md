@@ -34,10 +34,14 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
 3. **Interacciones**:
    - Acércate a un objeto y míralo hasta que aparezca el indicador; pulsa `E` o haz clic para interactuar.
    - La cama permite tumbarse, mirar alrededor y levantarse con `E`, `Q` o `ESC`.
-   - Además de la ventana, se pueden encender y apagar lámparas, luces y televisión, abrir la nevera y manejar el grifo y la ducha. Son interacciones visuales sencillas.
+   - Además de la ventana, se pueden encender y apagar lámparas, luces y televisión, abrir la nevera y manejar el grifo y la ducha. Ventana, nevera, libro y tapa del retrete tienen bisagras con aceleración/frenado suaves; invertir una apertura no provoca saltos de posición.
+   - **Nuevas acciones cotidianas**: abrir y leer el libro del salón, regar la planta con su regadera (la tierra se oscurece y no admite más agua), lavarse las manos con el grifo abierto, lavar el plato usado y beber el vaso de agua de la mesa.
+   - Comer, beber, regar y limpiar tienen duración, animaciones de manos/utensilios y una barra de progreso. Durante la acción se detiene el movimiento y se impide iniciar otra. El plato y su comida se ven en primera persona; comer deja el plato sucio y hay que lavarlo antes de servir de nuevo. Para lavarlo, llévalo vacío al fregadero y abre el grifo.
+   - **Final opcional de la ventana**: mirando la ventana completamente abierta, pulsa `R`. Un diálogo explica que saltar termina la partida con la muerte del personaje; puedes cancelar con `ESC` o «Seguir en casa». Al confirmar hay un acercamiento, paso por el marco, breve caída con aceleración y fundido a negro **antes del impacto**, sin sangre, heridas, gritos ni sonido de impacto. La pantalla final permite reiniciar toda la partida. Caminar contra la ventana nunca activa este final. Puedes elegir «Solo fundido» (por defecto si el sistema solicita movimiento reducido) u omitir la animación.
+   - **Luna**, una muñeca inflable adulta que siempre aparece completamente vestida (jersey, falda, mallas y zapatillas), ofrece gestos cariñosos aptos para todos los públicos: saludar, dar un abrazo, hacerle un cumplido y darle un beso en la mejilla con corazones, animación suave y fundido. No hay desnudez, contenido sexual ni animaciones explícitas. Cada gesto aumenta el contador de cariño del HUD.
 
 4. **Simulación de vida en la casa** (`js/house.js`):
-   - **Cocina**: la nevera contiene pollo, huevos, leche y tomate que puedes coger. Pon comida cruda en la sartén del fuego: se cocina en ~6 s con chisporroteo y un "ding" al estar lista. Coge un plato, sirve la comida cocinada y cómetela en la mesa.
+   - **Cocina**: la nevera contiene pollo, huevos, leche y tomate que puedes coger una vez abierta la puerta. No se sustituye lo que ya llevas al coger otro alimento. Pon comida cruda en la sartén del fuego: se cocina en ~6 s con chisporroteo y un "ding" al estar lista. Coge un plato, sirve la comida cocinada y cómetela en la mesa.
    - **Baño**: levanta o cierra la tapa del retrete, úsalo (con mucha probabilidad queda sucio), tira de la cadena (sonido de cisterna) y límpialo con el cepillo. Puedes abrir la ducha y ducharte de verdad, con sonido de agua.
    - **Salón**: la televisión tiene 5 canales "reales" (Telenoticias 24h, Deportes, Cine Clásico, Documental, Música Retro) dibujados proceduralmente con logotipo, gráficos y líneas de barrido.
 
@@ -79,7 +83,10 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
 | **Ratón** | Mirar alrededor (*Pointer Lock*); haz clic en el juego para recuperar el control del ratón |
 | **Shift** | Correr |
 | **E**, **F**, **Enter** o **Clic** | Interactuar con el objeto señalado |
+| **R** mirando la ventana abierta | Confirmación del final opcional (ESC cancela) |
 | **E**, **ESC** o **Q** | Levantarse de la cama |
+| **E** o **Clic** sobre Luna | Abrir el menú de gestos cariñosos (saludo, abrazo, cumplido, beso en la mejilla) |
+| **ESC** | Cerrar el menú de Luna y volver a caminar |
 | **ESC**, **Q** o **Botón UI** | Levantarse de la silla del PC (al escribir en el programa, `Q` escribe normalmente) |
 | **Botón 🔊** | Activar / silenciar efectos de sonido |
 
@@ -105,4 +112,13 @@ También se puede abrir el archivo directamente, aunque algunos navegadores rest
 node tests/house.test.js
 ```
 
-La prueba sin dependencias comprueba la conectividad de las habitaciones, la selección y el cambio de estado de las interacciones, y las transiciones de cama y PC. Para comprobar el renderizado y el control del ratón se necesita además un navegador con WebGL.
+La prueba sin dependencias comprueba la conectividad de las habitaciones, la selección de las 29 interacciones del entorno, las transiciones de cama y PC, los gestos de Luna, las tareas temporizadas, bisagras reversibles, lavado de platos, bloqueo de movimiento y el final de la ventana (confirmar/cancelar/omitir/reiniciar, movimiento reducido y estado terminal). Usa dobles de Three.js y DOM; **no es una prueba visual ni una medición de FPS**. Los modelos siguen siendo procedurales y estilizados, no fotorrealistas.
+
+### Recorrido de revisión en navegador (WebGL)
+
+1. Abrir/cerrar ventana y nevera, invertir el movimiento a mitad y comprobar que no hay saltos. No debe poder cogerse comida con la nevera cerrada.
+2. Leer el libro y regar la planta en el salón. Ver tapa, regadera, chorro y tierra húmeda; intentar regar otra vez.
+3. Cocinar → servir → comer en la mesa → llevar el plato sucio al fregadero → abrir el grifo → lavar. Comprobar utensilio, plato visible, progreso y devolución del control. Dejar el plato para lavarse las manos o beber agua.
+4. Levantar la tapa, usar y limpiar el retrete; observar el cepillo y la desaparición gradual de la mancha. Abrir/cerrar ducha, también con audio silenciado.
+5. Mirar la ventana abierta y pulsar `R`: cancelar con botón y con ESC. Volver a confirmar: comprobar caída, negro antes del impacto, fin y reinicio. Repetir con «Solo fundido» y con «Omitir animación». No se puede salir caminando ni interactuar después del final.
+6. Confirmar que cama, PC (incluida escritura en el iframe) y Luna siguen funcionando.

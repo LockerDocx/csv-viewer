@@ -12,6 +12,7 @@ class RoomBuilder {
     this.deskLight = null;
     this.driveLed = null;
     this.interactiveObjects = [];
+    this.companion = null;
   }
 
   build() {
@@ -28,6 +29,16 @@ class RoomBuilder {
     const house = new HouseBuilder(this.scene, this.colliders, this.interactiveObjects);
     house.build();
     this.house = house;
+    // Luna: compañera inflable adulta, siempre vestida y con gestos cariñosos
+    // aptos para todos los públicos (saludo, abrazo, beso en la mejilla...).
+    this.companion = new InflatableCompanion(this.scene);
+    this.companion.register(this.interactiveObjects);
+    this.colliders.push({
+      minX: this.companion.homePosition.x - 0.25,
+      maxX: this.companion.homePosition.x + 0.25,
+      minZ: this.companion.homePosition.z - 0.25,
+      maxZ: this.companion.homePosition.z + 0.25
+    });
     this.world = new WorldSimulator(this.scene, {
       ambient: this.ambientLight,
       sun: this.sunLight,
@@ -41,6 +52,8 @@ class RoomBuilder {
       interactions: this.interactiveObjects,
       dynamicScreen: this.dynamicScreen,
       world: this.world,
+      window: this.windowState,
+      companion: this.companion,
       house,
       update: (time, delta, playerPos) => this.update(time, delta, playerPos)
     };
@@ -196,15 +209,21 @@ class RoomBuilder {
     for (const z of [0, winW]) framePiece(0, 0, z, 0.05, winH, 0.05, leaf);
     for (const y of [-winH / 2, winH / 2]) framePiece(0, y, winW / 2, 0.05, 0.05, winW, leaf);
     this.scene.add(leaf);
-    let open = true;
-    leaf.rotation.y = Math.PI / 3;
+    // Opens outward so the leaf does not sweep through the walking area.
+    leaf.rotation.y = -Math.PI / 2;
+    this.windowState = { open: true, leaf, onRequestEnding: null };
+    this.windowState.canExit = () => this.windowState.open && leaf.rotation.y < -1.5;
     this.interactiveObjects.push({
       position: new THREE.Vector3(-3.25, 1.5, 0.2), range: 1.6,
-      label: () => open ? 'Cerrar ventana' : 'Abrir ventana',
+      label: () => this.windowState.open ? 'Cerrar ventana' : 'Abrir ventana',
+      secondaryLabel: () => this.windowState.canExit() ? '[R] Saltar por la ventana (final opcional)' : '',
+      secondaryAction: () => {
+        if (this.windowState.canExit() && this.windowState.onRequestEnding) this.windowState.onRequestEnding();
+      },
       action: () => {
-        open = !open;
-        leaf.rotation.y = open ? Math.PI / 3 : 0;
-        if (this.world) this.world.setOpenWindow(open);
+        this.windowState.open = !this.windowState.open;
+        this.house.tween(leaf.rotation, 'y', this.windowState.open ? -Math.PI / 2 : 0, 1);
+        if (this.world) this.world.setOpenWindow(this.windowState.open);
         window.RetroAudio.playClickSound();
       }
     });
@@ -908,6 +927,7 @@ class RoomBuilder {
       this.driveLed.material.color.setHex(active ? 0xffb74d : 0x4a2e05);
     }
     if (this.house) this.house.update(delta);
+    if (this.companion) this.companion.update(delta);
     if (this.world) this.world.update(delta, playerPos);
   }
 }

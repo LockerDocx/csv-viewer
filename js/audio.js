@@ -29,6 +29,10 @@ class RetroAudioManager {
     if (this.ambientGain) {
       this.ambientGain.gain.setValueAtTime(this.enabled ? 0.025 : 0, this.ctx ? this.ctx.currentTime : 0);
     }
+    if (this.showerNodes) {
+      this.showerNodes.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.showerNodes.gain.gain.setValueAtTime(this.enabled ? 0.055 : 0, this.ctx.currentTime);
+    }
     return this.enabled;
   }
 
@@ -303,7 +307,7 @@ class RetroAudioManager {
 
   /** Looping shower/water sound; call again with false to stop. */
   setShowerSound(active) {
-    if (!this.enabled || !this.ctx) return;
+    if (!this.ctx) return;
     this.init();
     try {
       if (active && !this.showerNodes) {
@@ -320,7 +324,7 @@ class RetroAudioManager {
         filter.frequency.setValueAtTime(900, t);
         const gain = this.ctx.createGain();
         gain.gain.setValueAtTime(0.0, t);
-        gain.gain.linearRampToValueAtTime(0.055, t + 0.8);
+        gain.gain.linearRampToValueAtTime(this.enabled ? 0.055 : 0, t + 0.8);
         source.connect(filter);
         filter.connect(gain);
         gain.connect(this.ctx.destination);
@@ -329,6 +333,7 @@ class RetroAudioManager {
       } else if (!active && this.showerNodes) {
         const { source, gain } = this.showerNodes;
         const t = this.ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
         gain.gain.linearRampToValueAtTime(0, t + 0.6);
         setTimeout(() => { try { source.stop(); } catch (e) {} }, 700);
         this.showerNodes = null;
@@ -409,6 +414,71 @@ class RetroAudioManager {
       filter.connect(gain);
       gain.connect(this.ctx.destination);
       source.start(t);
+    } catch (e) {}
+  }
+
+  /** Beso suave y caricaturesco en la mejilla (sin samples ni contenido explícito). */
+  playKissSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      // Dos notas cortas y dulces, como un "muac" de dibujos animados.
+      for (const [freq, start, duration, volume] of [[740, 0, 0.12, 0.055], [980, 0.13, 0.18, 0.05]]) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + start);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.35, t + start + duration);
+        gain.gain.setValueAtTime(0.001, t + start);
+        gain.gain.linearRampToValueAtTime(volume, t + start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + start + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t + start);
+        osc.stop(t + start + duration + 0.02);
+      }
+      // Aire muy suave para redondear el gesto.
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.25);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / bufferSize);
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1100, t);
+      filter.Q.setValueAtTime(0.7, t);
+      const air = this.ctx.createGain();
+      air.gain.setValueAtTime(0.025, t);
+      source.connect(filter);
+      filter.connect(air);
+      air.connect(this.ctx.destination);
+      source.start(t);
+    } catch (e) {}
+  }
+
+  /** Acorde cálido para un abrazo o un cumplido. */
+  playWarmGestureSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.init();
+    try {
+      const t = this.ctx.currentTime;
+      for (const [freq, delay] of [[523.25, 0], [659.25, 0.04], [783.99, 0.08]]) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + delay);
+        gain.gain.setValueAtTime(0.001, t + delay);
+        gain.gain.linearRampToValueAtTime(0.035, t + delay + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.85);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t + delay);
+        osc.stop(t + delay + 0.9);
+      }
     } catch (e) {}
   }
 
