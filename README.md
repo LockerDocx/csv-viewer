@@ -36,7 +36,17 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
    - La cama permite tumbarse, mirar alrededor y levantarse con `E`, `Q` o `ESC`.
    - Además de la ventana, se pueden encender y apagar lámparas, luces y televisión, abrir la nevera y manejar el grifo y la ducha. Son interacciones visuales sencillas.
 
-4. **Interacción con el Ordenador**:
+4. **Simulación de vida en la casa** (`js/house.js`):
+   - **Cocina**: la nevera contiene pollo, huevos, leche y tomate que puedes coger. Pon comida cruda en la sartén del fuego: se cocina en ~6 s con chisporroteo y un "ding" al estar lista. Coge un plato, sirve la comida cocinada y cómetela en la mesa.
+   - **Baño**: levanta o cierra la tapa del retrete, úsalo (con mucha probabilidad queda sucio), tira de la cadena (sonido de cisterna) y límpialo con el cepillo. Puedes abrir la ducha y ducharte de verdad, con sonido de agua.
+   - **Salón**: la televisión tiene 5 canales "reales" (Telenoticias 24h, Deportes, Cine Clásico, Documental, Música Retro) dibujados proceduralmente con logotipo, gráficos y líneas de barrido.
+
+5. **Mundo vivo** (`js/world.js`):
+   - Ciclo día/noche completo (~36 min por día) que cambia cielo, niebla, sol/luna e intensidad de las luces; reloj visible en el HUD.
+   - La ventana ya no es un cartel: al otro lado hay una ciudad 3D con edificios de ventanas iluminadas, tráfico animado en dos sentidos con faros y luces traseras, luna y estrellas que aparecen al anochecer.
+   - Ruido de calle constante que se atenúa al cerrar la ventana y con la distancia al mundo exterior.
+
+6. **Interacción con el Ordenador**:
    - Al aproximarse a la silla del escritorio, aparece un indicador en el HUD: `[E] Sentarse en el PC`.
    - La retícula central se transforma y emite un destello dorado.
    - Al pulsar `E` (o hacer clic sobre la silla):
@@ -50,12 +60,13 @@ Explora una casa 3D de noche como un hombre en primera persona. Desde el dormito
      - El usuario puede pulsar la tecla `ESC`, `Q` o hacer clic en el botón superior `[ESC / Q] 🪑 LEVANTARSE DE LA SILLA`.
      - La cámara se eleva de nuevo a 1.70 m y da un paso atrás, devolviendo el control total para seguir caminando por la habitación.
 
-5. **Efectos de Sonido Procedurales (Web Audio API)**:
+7. **Efectos de Sonido Procedurales (Web Audio API)**:
    - Pasos sobre madera sincronizados con el ritmo de la marcha y carrera.
    - Crujido mecánico del resorte de la silla de oficina al sentarse y levantarse.
    - Encendido CRT (golpe de bobina de desmagnetización, zumbido de flyback y pitido de arranque del sistema).
    - Apagado CRT y clics de interruptores mecánicos.
    - Zumbido ambiental y de ventilación del cuarto.
+   - Tráfico de la calle (atenuado por la ventana cerrada), cisterna del retrete, ducha, sartén cocinando y campanilla de comida lista.
    - 100% sin dependencias de archivos externos de audio (sin fallos 404).
 
 ---

@@ -25,7 +25,14 @@ class RoomBuilder {
     this.buildDoor();
     this.buildDecorations();
     this.setupLighting();
-    new HouseBuilder(this.scene, this.colliders, this.interactiveObjects).build();
+    const house = new HouseBuilder(this.scene, this.colliders, this.interactiveObjects);
+    house.build();
+    this.house = house;
+    this.world = new WorldSimulator(this.scene, {
+      ambient: this.ambientLight,
+      sun: this.sunLight,
+      moon: this.moonLight
+    }, this.colliders);
 
     return {
       colliders: this.colliders,
@@ -33,7 +40,9 @@ class RoomBuilder {
       bed: this.interactiveBed,
       interactions: this.interactiveObjects,
       dynamicScreen: this.dynamicScreen,
-      update: (time) => this.update(time)
+      world: this.world,
+      house,
+      update: (time, delta, playerPos) => this.update(time, delta, playerPos)
     };
   }
 
@@ -175,12 +184,7 @@ class RoomBuilder {
     }
     framePiece(winX + 0.05, winY - winH / 2 - 0.04, winZ, 0.3, 0.06, winW + 0.2);
 
-    // The landscape is beyond the opening; the glazed leaf starts swung inward.
-    const view = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH),
-      new THREE.MeshBasicMaterial({ map: TextureGenerator.createWindowTexture() }));
-    view.rotation.y = Math.PI / 2;
-    view.position.set(winX - 0.10, winY, winZ);
-    this.scene.add(view);
+    // The view is now the real 3D city built by WorldSimulator beyond the wall.
 
     const leaf = new THREE.Group();
     leaf.position.set(winX + 0.08, winY, winZ - winW / 2);
@@ -197,7 +201,12 @@ class RoomBuilder {
     this.interactiveObjects.push({
       position: new THREE.Vector3(-3.25, 1.5, 0.2), range: 1.6,
       label: () => open ? 'Cerrar ventana' : 'Abrir ventana',
-      action: () => { open = !open; leaf.rotation.y = open ? Math.PI / 3 : 0; window.RetroAudio.playClickSound(); }
+      action: () => {
+        open = !open;
+        leaf.rotation.y = open ? Math.PI / 3 : 0;
+        if (this.world) this.world.setOpenWindow(open);
+        window.RetroAudio.playClickSound();
+      }
     });
   }
 
@@ -837,6 +846,7 @@ class RoomBuilder {
   setupLighting() {
     // Soft Ambient Light (vintage warm nighttime interior)
     const ambientLight = new THREE.AmbientLight(0x524840, 0.65);
+    this.ambientLight = ambientLight;
     this.scene.add(ambientLight);
 
     // Ceiling Hanging Lamp Fixture in center of room
@@ -864,6 +874,7 @@ class RoomBuilder {
 
     // Cool Moonlight through window
     const moonLight = new THREE.DirectionalLight(0x7ea3cc, 0.45);
+    this.moonLight = moonLight;
     moonLight.position.set(-5, 3.5, 0.2);
     moonLight.castShadow = true;
     moonLight.shadow.mapSize.set(1024, 1024);
@@ -875,9 +886,15 @@ class RoomBuilder {
     moonLight.target.position.set(0, 0.5, 0.2);
     this.scene.add(moonLight);
     this.scene.add(moonLight.target);
+
+    // Daylight sun (driven by the day/night cycle in WorldSimulator).
+    const sunLight = new THREE.DirectionalLight(0xfff3e0, 0.0);
+    sunLight.position.set(8, 10, 6);
+    this.sunLight = sunLight;
+    this.scene.add(sunLight);
   }
 
-  update(time) {
+  update(time, delta = 0, playerPos = null) {
     if (this.dynamicScreen) {
       this.dynamicScreen.update(time);
     }
@@ -890,6 +907,8 @@ class RoomBuilder {
       const active = Math.random() > 0.82;
       this.driveLed.material.color.setHex(active ? 0xffb74d : 0x4a2e05);
     }
+    if (this.house) this.house.update(delta);
+    if (this.world) this.world.update(delta, playerPos);
   }
 }
 
