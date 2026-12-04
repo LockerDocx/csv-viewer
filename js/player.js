@@ -65,6 +65,10 @@ class FPSPlayer {
     this.onStandUp = null;
     this.onCompanionGesture = null;
     this.onCompanionEnd = null;
+    this.onEndingFrame = null;
+    this.onGameOver = null;
+    this.activity = null;
+    this.ending = null;
 
     // Compañera y transición de gestos cariñosos (siempre no explícitos).
     this.companion = null;
@@ -140,6 +144,31 @@ class FPSPlayer {
     this.rightArm.position.set(0.24, -0.26, -0.42);
     this.armsGroup.add(this.rightArm);
 
+    // Reusable props; no geometry or materials are allocated during animation.
+    this.heldPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.025, 20),
+      new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.6 }));
+    this.heldPlate.position.set(-0.13, -0.35, -0.45);
+    this.camera.add(this.heldPlate);
+    this.heldFood = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xb77a49, roughness: 0.65 }));
+    this.heldFood.position.set(0, 0.04, 0);
+    this.heldPlate.add(this.heldFood);
+    this.drinkingGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.14, 16),
+      new THREE.MeshStandardMaterial({ color: 0xb9d9df, transparent: true, opacity: 0.6, roughness: 0.15 }));
+    this.drinkingGlass.position.set(0, -0.12, 0.13);
+    this.rightArm.add(this.drinkingGlass);
+    this.spoon = new THREE.Group();
+    const utensil = new THREE.MeshStandardMaterial({ color: 0xb9bfc3, metalness: 0.75, roughness: 0.25 });
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.14), utensil);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), utensil);
+    bowl.scale.set(1, 0.2, 1.4);
+    bowl.position.z = -0.085;
+    this.spoon.add(handle);
+    this.spoon.add(bowl);
+    this.spoon.position.set(0, -0.15, 0.11);
+    this.rightArm.add(this.spoon);
+    this.heldPlate.visible = this.drinkingGlass.visible = this.spoon.visible = false;
+
     // 2. Visible Male Body when looking down (Torso, Jeans, Shoes)
     this.bodyGroup = new THREE.Group();
     this.camera.add(this.bodyGroup);
@@ -179,17 +208,18 @@ class FPSPlayer {
       if ((this.state === 'STANDING' || this.state === 'LYING') && !this.isLocked) {
         this.domElement.requestPointerLock();
       } else if (this.state === 'STANDING' && this.isLocked && this.target) {
-        this.target.action();
+        this.interact();
       }
     });
 
     document.addEventListener('pointerlockchange', () => {
       this.isLocked = document.pointerLockElement === this.domElement;
+      if (!this.isLocked) this.clearMovement();
     });
 
     // Mouse look
     document.addEventListener('mousemove', (e) => {
-      if (!this.isLocked || (this.state !== 'STANDING' && this.state !== 'LYING')) return;
+      if (!this.enabled || this.inputLocked || !this.isLocked || (this.state !== 'STANDING' && this.state !== 'LYING')) return;
 
       const sensitivity = 0.0022;
       this.yaw -= e.movementX * sensitivity;
@@ -223,7 +253,10 @@ class FPSPlayer {
         case 'KeyE':
         case 'KeyF':
         case 'Enter':
-          if (!e.repeat && this.target) this.target.action();
+          if (!e.repeat) this.interact();
+          break;
+        case 'KeyR':
+          if (!e.repeat && this.target && this.target.secondaryAction) this.target.secondaryAction();
           break;
       }
     } else if (this.state === 'LYING') {
@@ -259,6 +292,120 @@ class FPSPlayer {
   clearMovement() {
     Object.keys(this.keys).forEach(key => { this.keys[key] = false; });
     this.velocity.set(0, 0, 0);
+  }
+
+  interact() {
+    if (!this.enabled || this.inputLocked || this.state !== 'STANDING' || !this.target) return;
+    this.target.action();
+    // Longer activities and menus take ownership of the pose themselves.
+    if (this.state === 'STANDING' && !this.inputLocked) this.startActivity(0.65, 'reach');
+  }
+
+  resetArms() {
+    this.leftArm.position.set(-0.24, -0.26, -0.42);
+    this.rightArm.position.set(0.24, -0.26, -0.42);
+    this.leftArm.rotation.set(0, 0, 0);
+    this.rightArm.rotation.set(0, 0, 0);
+  }
+
+  startActivity(duration, pose) {
+    if (!this.enabled || this.inputLocked || this.state !== 'STANDING') return false;
+    this.clearMovement();
+    this.target = null;
+    this.state = 'ACTIVITY';
+    this.activity = { elapsed: 0, duration, pose };
+    return true;
+  }
+
+  updateActivity(delta) {
+    const activity = this.activity;
+    activity.elapsed += delta;
+    const t = Math.min(1, activity.elapsed / activity.duration);
+    // Slow anticipation/recovery around the repeated working motion.
+    const envelope = Math.sin(Math.PI * t) ** 2;
+    const work = Math.sin(t * Math.PI * 12) * envelope;
+    this.resetArms();
+    this.rightArm.position.y += envelope * 0.16;
+    this.rightArm.position.z -= envelope * 0.16;
+    this.rightArm.rotation.x = envelope * 0.35;
+    if (activity.pose === 'wash' || activity.pose === 'scrub') {
+      this.leftArm.position.x += envelope * 0.12;
+      this.rightArm.position.x -= envelope * 0.12;
+      this.leftArm.position.y += envelope * 0.12;
+      this.rightArm.rotation.z = work * 0.3;
+      this.leftArm.rotation.z = -work * 0.3;
+    } else if (activity.pose === 'eat' || activity.pose === 'drink') {
+      this.rightArm.position.y += envelope * 0.12;
+      this.rightArm.position.z += envelope * 0.22;
+      this.rightArm.rotation.x = -envelope * 0.6;
+    } else if (activity.pose === 'pour') {
+      this.rightArm.rotation.z = envelope * 0.45;
+    }
+    if (t === 1) {
+      this.activity = null;
+      this.state = 'STANDING';
+      this.resetArms();
+    }
+  }
+
+  // The normal wall collider is never removed. Only a confirmed cinematic can exit.
+  startWindowEnding(windowState, reducedMotion = false) {
+    if (!this.enabled || this.state !== 'STANDING' || !windowState.canExit()) return false;
+    if (Math.hypot(this.position.x + 3.25, this.position.z - 0.2) > 1.6) return false;
+    const approach = new THREE.Vector3(-2.72, 1.7, 0.2);
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      if (this.checkCollision(THREE.MathUtils.lerp(this.position.x, approach.x, t),
+        THREE.MathUtils.lerp(this.position.z, approach.z, t))) return false;
+    }
+    this.clearMovement();
+    this.target = null;
+    this.inputLocked = true;
+    this.state = 'WINDOW_ENDING';
+    this.ending = { elapsed: 0, start: this.position.clone(), yaw: this.yaw, pitch: this.pitch, approach, reducedMotion };
+    return true;
+  }
+
+  updateWindowEnding(delta) {
+    const ending = this.ending;
+    ending.elapsed += delta;
+    const time = ending.elapsed;
+    const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    if (!ending.reducedMotion) {
+      if (time < 0.8) {
+        const t = smooth(time / 0.8);
+        this.position.lerpVectors(ending.start, ending.approach, t);
+        const turn = Math.atan2(Math.sin(Math.PI / 2 - ending.yaw), Math.cos(Math.PI / 2 - ending.yaw));
+        this.yaw = ending.yaw + turn * t;
+        this.pitch = THREE.MathUtils.lerp(ending.pitch, -0.12, t);
+      } else if (time < 1.6) {
+        const t = smooth((time - 0.8) / 0.8);
+        this.position.set(THREE.MathUtils.lerp(-2.72, -3.85, t), 1.7 + 0.2 * Math.sin(t * Math.PI / 2), 0.2);
+        this.pitch = -0.12 - t * 0.18;
+        this.leftArm.position.y = this.rightArm.position.y = -0.26 + Math.sin(t * Math.PI) * 0.18;
+        this.bodyGroup.visible = false;
+      } else {
+        // A short ballistic arc. Cut to black well above the pavement (y = -5.4).
+        const t = Math.min(time - 1.6, 1.05);
+        this.position.set(-3.85 - t * 1.1, 1.9 - 4.905 * t * t, 0.2);
+        this.pitch = -0.3 - t * 0.3;
+        this.leftArm.rotation.z = -t * 0.3;
+        this.rightArm.rotation.z = t * 0.3;
+      }
+    }
+    const opacity = ending.reducedMotion ? smooth(time / 0.8) : smooth((time - 1.95) / 0.45);
+    if (this.onEndingFrame) this.onEndingFrame(opacity);
+    if (time >= 2.65) this.finishWindowEnding();
+  }
+
+  finishWindowEnding() {
+    if (this.state !== 'WINDOW_ENDING') return;
+    this.state = 'GAME_OVER';
+    this.enabled = false;
+    this.clearMovement();
+    this.armsGroup.visible = this.bodyGroup.visible = false;
+    if (this.onEndingFrame) this.onEndingFrame(1);
+    if (this.onGameOver) this.onGameOver();
   }
 
   // =========================================================================
@@ -505,8 +652,14 @@ class FPSPlayer {
   // =========================================================================
   update(delta) {
     if (this.state === 'STANDING') {
-      this.updateMovement(delta);
-      this.checkInteraction();
+      if (this.enabled && !this.inputLocked) {
+        this.updateMovement(delta);
+        this.checkInteraction();
+      }
+    } else if (this.state === 'ACTIVITY') {
+      this.updateActivity(delta);
+    } else if (this.state === 'WINDOW_ENDING') {
+      this.updateWindowEnding(delta);
     } else if (this.state === 'LYING_DOWN' || this.state === 'GETTING_UP') {
       this.updateBedTransition(delta);
     } else if (this.state === 'SITTING_DOWN') {

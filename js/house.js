@@ -22,6 +22,12 @@ class HouseBuilder {
       showering: false,
       tv: { on: false, channel: 0 }
     };
+    this.tweens = [];
+    this.activity = null;
+    this.onActivityStart = null;
+    this.sim.plate.dirty = false;
+    this.sim.handsClean = false;
+    this.sim.plantWatered = false;
     this.channels = [
       { name: 'Telenoticias 24h', sky: '#12233d', accent: '#e8b23a' },
       { name: 'Deportes: Liga', sky: '#1d3a1f', accent: '#7ddc6a' },
@@ -32,6 +38,19 @@ class HouseBuilder {
     this.notify = (message) => {
       if (typeof window.retroNotify === 'function') window.retroNotify(message);
     };
+  }
+
+  // Retarget from the current pose: reversing a hinge never snaps it back.
+  tween(object, axis, end, duration = 0.75) {
+    this.tweens = this.tweens.filter(t => t.object !== object || t.axis !== axis);
+    this.tweens.push({ object, axis, start: object[axis], end, duration, elapsed: 0 });
+  }
+
+  runActivity(label, duration, pose, complete, animate = () => {}) {
+    if (this.activity) return false;
+    if (this.onActivityStart && !this.onActivityStart(duration, pose)) return false;
+    this.activity = { label, duration, pose, elapsed: 0, complete, animate };
+    return true;
   }
 
   box(x, y, z, w, h, d, material, parent = this.scene) {
@@ -148,7 +167,18 @@ class HouseBuilder {
     // Low coffee table and a book.
     this.box(-0.8, 0.45, 6.1, 0.9, 0.08, 1.15, m.wood);
     for (const x of [-1.15, -0.45]) for (const z of [5.65, 6.55]) this.box(x, 0.22, z, 0.06, 0.44, 0.06, m.wood);
-    this.box(-0.8, 0.51, 6.15, 0.25, 0.035, 0.32, m.dark);
+    this.box(-0.8, 0.51, 6.15, 0.25, 0.035, 0.32, m.white);
+    const cover = new THREE.Group();
+    cover.position.set(-0.925, 0.53, 6.15);
+    this.box(0.125, 0, 0, 0.25, 0.012, 0.33, m.dark, cover);
+    this.scene.add(cover);
+    let bookOpen = false;
+    this.interaction(-0.8, 6.15, 1.45, () => bookOpen ? 'Cerrar el libro' : 'Abrir y leer el libro', () => {
+      bookOpen = !bookOpen;
+      this.tween(cover.rotation, 'z', bookOpen ? 2.9 : 0, 0.9);
+      window.RetroAudio.playClickSound();
+      if (bookOpen) this.notify('Diario de casa: «La ciudad sigue despierta. Mañana regaré las plantas.»');
+    });
     this.obstacle(-0.8, 6.1, 0.9, 1.15);
     // TV cabinet and multi-channel screen facing the sofa.
     this.box(2.9, 0.35, 6.2, 0.7, 0.7, 1.8, m.wood);
@@ -195,6 +225,35 @@ class HouseBuilder {
     foliage.position.set(2.85, 0.7, 4.1);
     this.scene.add(foliage);
     this.obstacle(2.85, 4.1, 0.4, 0.4);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.015, 12),
+      new THREE.MeshStandardMaterial({ color: 0x795238, roughness: 1 }));
+    soil.position.set(2.85, 0.35, 4.1);
+    this.scene.add(soil);
+    const can = new THREE.Group();
+    can.position.set(2.8, 0.18, 4.65);
+    this.box(0, 0, 0, 0.22, 0.25, 0.18, m.metal, can);
+    this.box(0, 0.05, -0.19, 0.05, 0.05, 0.28, m.metal, can);
+    this.scene.add(can);
+    const stream = this.box(2.85, 0.57, 4.1, 0.016, 0.4, 0.016,
+      new THREE.MeshBasicMaterial({ color: 0x9acddd, transparent: true, opacity: 0.65 }));
+    stream.visible = false;
+    this.interactions.push({
+      position: new THREE.Vector3(2.85, 1, 4.1), range: 1.45, multiState: true,
+      label: () => this.sim.plantWatered ? 'La tierra sigue húmeda' : 'Regar la planta con la regadera',
+      action: () => {
+        if (this.sim.plantWatered) { this.notify('La planta ya tiene suficiente agua'); return; }
+        this.runActivity('Regando la planta', 3, 'pour', () => {
+          this.sim.plantWatered = true;
+          soil.material.color.setHex(0x35281f);
+          this.notify('Planta regada: la tierra está húmeda');
+        }, t => {
+          const lift = Math.sin(Math.PI * t);
+          can.position.y = 0.18 + lift * 0.7;
+          can.rotation.x = -lift * 0.55;
+          stream.visible = t > 0.25 && t < 0.75;
+        });
+      }
+    });
   }
 
   buildKitchen() {
@@ -214,7 +273,30 @@ class HouseBuilder {
     this.box(-1.2, 1.27, 12.44, 0.04, 0.04, 0.24, m.metal);
     const water = this.box(-1.2, 1.11, 12.35, 0.025, 0.28, 0.025, new THREE.MeshBasicMaterial({ color: 0x86cde3, transparent: true, opacity: 0.7 }));
     water.visible = false;
+    this.sinkWater = water;
     this.interaction(-1.2, 12.2, 1.55, () => water.visible ? 'Cerrar grifo' : 'Abrir grifo', () => { water.visible = !water.visible; window.RetroAudio.playClickSound(); });
+    const addSinkAction = (x, label, action) => this.interactions.push({
+      position: new THREE.Vector3(x, 1, 11.95), range: 1.55, multiState: true, label, action
+    });
+    this.box(-1.65, 1.02, 12.15, 0.09, 0.13, 0.09, m.white); // soap dispenser
+    addSinkAction(-1.65, () => 'Lavarse las manos', () => {
+      if (!water.visible) { this.notify('Abre primero el grifo'); return; }
+      if (this.sim.carrying || this.sim.plate.held) { this.notify('Deja lo que llevas para lavarte las manos'); return; }
+      this.runActivity('Lavándote las manos', 3, 'wash', () => {
+        this.sim.handsClean = true;
+        this.notify('Manos limpias');
+      });
+    });
+    addSinkAction(-0.8, () => 'Lavar el plato usado', () => {
+      if (!water.visible) { this.notify('Abre primero el grifo'); return; }
+      if (!this.sim.plate.held || !this.sim.plate.dirty || this.sim.plate.content || this.sim.carrying) {
+        this.notify('Trae el plato vacío y sucio en las manos, sin otra comida'); return;
+      }
+      this.runActivity('Lavando el plato', 3.2, 'wash', () => {
+        this.sim.plate.dirty = false;
+        this.notify('Plato limpio, listo para otra comida');
+      });
+    });
     // Stove with four burners.
     this.box(0.1, 0.97, 12.3, 0.7, 0.035, 0.55, m.dark);
     for (const x of [-0.08, 0.28]) for (const z of [12.16, 12.43]) {
@@ -240,6 +322,7 @@ class HouseBuilder {
       tomate: () => new THREE.SphereGeometry(0.055, 10, 8)
     };
     const foodSpots = { pollo: [-2.6, 0.42, 11.5], huevo: [-2.8, 1.02, 11.5], leche: [-3.05, 1.02, 11.5], tomate: [-3.2, 1.58, 11.5] };
+    this.fridgeOpen = false;
     for (const name of ['pollo', 'huevo', 'leche', 'tomate']) {
       const mesh = new THREE.Mesh(foodShapes[name](), new THREE.MeshStandardMaterial({ color: foodMat[name], roughness: 0.5 }));
       mesh.position.set(...foodSpots[name]);
@@ -250,6 +333,8 @@ class HouseBuilder {
           ? `Devolver ${name} a la nevera`
           : `Coger ${name} de la nevera`,
         action: () => {
+          if (!this.fridgeOpen || this.fridgeDoor.rotation.y < 1.3) { this.notify('Abre la nevera y espera a que se abra la puerta'); return; }
+          if (this.sim.carrying && this.sim.carrying.name !== name) { this.notify('Primero deja lo que llevas'); return; }
           if (this.sim.carrying && this.sim.carrying.name === name) {
             this.sim.carrying = null;
             this.notify(`${name} devuelto a la nevera`);
@@ -267,9 +352,11 @@ class HouseBuilder {
     this.box(0.37, 0.9, 0, 0.74, 1.76, 0.06, m.trim, door);
     this.box(0.65, 1.05, -0.05, 0.04, 0.35, 0.05, m.metal, door);
     this.scene.add(door);
-    let open = false;
-    this.interaction(-2.95, 11.4, 1.5, () => open ? 'Cerrar nevera' : 'Abrir nevera', () => {
-      open = !open; door.rotation.y = open ? Math.PI / 2 : 0; window.RetroAudio.playClickSound();
+    this.fridgeDoor = door;
+    this.interaction(-2.95, 11.4, 1.5, () => this.fridgeOpen ? 'Cerrar nevera' : 'Abrir nevera', () => {
+      this.fridgeOpen = !this.fridgeOpen;
+      this.tween(door.rotation, 'y', this.fridgeOpen ? Math.PI / 2 : 0);
+      window.RetroAudio.playClickSound();
     });
 
     // Frying pan on the stove: put raw food in, wait for it to cook, take it out.
@@ -296,6 +383,7 @@ class HouseBuilder {
       action: () => {
         const pan = this.sim.pan;
         if (pan.content) {
+          if (this.sim.carrying) { this.notify('Deja lo que llevas antes de vaciar la sartén'); return; }
           const cooked = pan.content;
           this.sim.carrying = { name: cooked, cooked: !pan.cooking };
           pan.content = null; pan.cooking = false; pan.elapsed = 0;
@@ -323,29 +411,6 @@ class HouseBuilder {
     this.plateFood.position.set(-0.2, 1.01, 12.2);
     this.plateFood.visible = false;
     this.scene.add(this.plateFood);
-    this.interactions.push({
-      position: new THREE.Vector3(-0.2, 1, 11.9), range: 1.5, multiState: true,
-      label: () => {
-        if (this.sim.plate.held) return this.sim.plate.content ? `Poner ${this.sim.plate.content} del plato en la mesa` : 'Dejar el plato';
-        if (this.sim.plate.content) return `Coger el plato (con ${this.sim.plate.content})`;
-        return 'Coger un plato limpio';
-      },
-      action: () => {
-        const plate = this.sim.plate;
-        if (plate.held) {
-          if (plate.content && this.sim.carrying) { this.notify('Tienes las manos ocupadas'); return; }
-          plate.held = false;
-          this.plateMesh.visible = true;
-          this.notify(plate.content ? `Plato con ${plate.content} servido` : 'Plato dejado');
-        } else {
-          if (this.sim.carrying && !plate.content) { this.notify('Primero deja lo que llevas'); return; }
-          plate.held = true;
-          this.plateMesh.visible = false;
-          this.notify(plate.content ? `Llevas un plato con ${plate.content}` : 'Llevas un plato limpio');
-        }
-        window.RetroAudio.playClickSound();
-      }
-    });
     // One plate interaction: pick it up, serve carried cooked food, put it down.
     this.interactions.push({
       position: new THREE.Vector3(-0.2, 1, 12.0), range: 1.5, multiState: true,
@@ -355,10 +420,11 @@ class HouseBuilder {
         if (plate.held) return plate.content ? `Dejar el plato (con ${plate.content})` : 'Dejar el plato';
         if (plate.content) return `Coger el plato (con ${plate.content})`;
         if (carrying && carrying.cooked) return 'Servir comida en un plato y cogerlo';
-        return 'Coger un plato limpio';
+        return plate.dirty ? 'Coger el plato sucio' : 'Coger un plato limpio';
       },
       action: () => {
         const plate = this.sim.plate, carrying = this.sim.carrying;
+        if (carrying && (plate.dirty || plate.content)) { this.notify('Necesitas un plato limpio y vacío'); return; }
         if (plate.held) {
           if (!plate.content && carrying && carrying.cooked) {
             plate.content = `${carrying.name} cocinado`;
@@ -393,16 +459,31 @@ class HouseBuilder {
     for (const x of [1.45, 2.35]) for (const z of [10.5, 11.3]) this.box(x, 0.37, z, 0.06, 0.74, 0.06, m.wood);
     this.obstacle(1.9, 10.9, 1.1, 1.0);
     this.box(1.9, 0.83, 10.9, 0.22, 0.08, 0.22, m.white);
-    // Eat whatever the plate holds while sitting at the table.
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xb9d9df, transparent: true, opacity: 0.5, roughness: 0.15 }));
+    glass.position.set(1.65, 0.88, 10.55);
+    this.scene.add(glass);
+    this.interactions.push({
+      position: new THREE.Vector3(1.65, 1, 10.45), range: 1.4, multiState: true,
+      label: () => 'Beber un vaso de agua',
+      action: () => {
+        if (this.sim.carrying || this.sim.plate.held) { this.notify('Deja lo que llevas antes de beber'); return; }
+        this.runActivity('Bebiendo agua', 2.6, 'drink', () => this.notify('Un vaso de agua fresca'),
+          t => { glass.visible = t < 0.12 || t > 0.88; });
+      }
+    });
+    // Eat whatever the plate holds at the table.
     this.interactions.push({
       position: new THREE.Vector3(1.9, 1, 10.9), range: 1.5, multiState: true,
       label: () => (this.sim.plate.held && this.sim.plate.content) ? `Comer ${this.sim.plate.content}` : 'Trae un plato con comida para comer aquí',
       action: () => {
         if (!this.sim.plate.held || !this.sim.plate.content) { this.notify('Necesitas un plato con comida en las manos'); return; }
-        this.notify(`Qué rico: ${this.sim.plate.content} 😋`);
-        this.sim.plate.content = null;
-        this.plateFood.visible = false;
-        window.RetroAudio.playDingSound();
+        this.runActivity('Comiendo en la mesa', 3.4, 'eat', () => {
+          this.notify(`Qué rico: ${this.sim.plate.content}. Ahora toca lavar el plato.`);
+          this.sim.plate.content = null;
+          this.sim.plate.dirty = true;
+          window.RetroAudio.playDingSound();
+        });
       }
     });
   }
@@ -436,13 +517,14 @@ class HouseBuilder {
     cover.position.z = -0.16;
     lid.add(cover);
     this.scene.add(lid);
-    lid.rotation.x = Math.PI / 2; // starts closed
+    this.toiletLid = lid;
+    lid.rotation.x = 0; // horizontal cover is closed
     this.interactions.push({
       position: new THREE.Vector3(5.85, 1, 11.5), range: 1.35,
       label: () => this.sim.toilet.lidOpen ? 'Cerrar la tapa del retrete' : 'Levantar la tapa del retrete',
       action: () => {
         this.sim.toilet.lidOpen = !this.sim.toilet.lidOpen;
-        lid.rotation.x = this.sim.toilet.lidOpen ? 0 : Math.PI / 2;
+        this.tween(lid.rotation, 'x', this.sim.toilet.lidOpen ? Math.PI / 2 : 0, 0.65);
         window.RetroAudio.playClickSound();
       }
     });
@@ -459,6 +541,8 @@ class HouseBuilder {
         if (Math.random() < 0.65) {
           this.sim.toilet.dirty = true;
           stain.visible = true;
+          stain.scale.set(1, 1, 1);
+          this.sim.handsClean = false;
           this.notify('Has usado el retrete... y ha quedado sucio 😬');
         } else {
           this.notify('Has usado el retrete');
@@ -482,10 +566,18 @@ class HouseBuilder {
       label: () => this.sim.toilet.dirty ? 'Limpiar el retrete con el cepillo' : 'El retrete está limpio',
       action: () => {
         if (!this.sim.toilet.dirty) { this.notify('El retrete ya está limpio'); return; }
-        this.sim.toilet.dirty = false;
-        stain.visible = false;
-        window.RetroAudio.playWaterFillSound();
-        this.notify('Has frotado el retrete con el cepillo: brillante ✨');
+        if (!this.sim.toilet.lidOpen) { this.notify('Levanta la tapa antes de limpiar'); return; }
+        this.runActivity('Limpiando con el cepillo', 3, 'scrub', () => {
+          this.sim.toilet.dirty = false;
+          stain.visible = false;
+          this.sim.handsClean = false;
+          this.notify('Retrete limpio. Lávate las manos en la cocina.');
+        }, t => {
+          const lift = Math.sin(Math.PI * t);
+          brush.position.set(6.5 - 0.65 * lift, 0.2 + 0.48 * lift + Math.sin(t * Math.PI * 12) * 0.04 * lift, 10.4 + 0.58 * lift);
+          brush.rotation.z = lift * 0.25;
+          stain.scale.set(1 - t * 0.9, 1 - t * 0.9, 1);
+        });
       }
     });
 
@@ -504,6 +596,8 @@ class HouseBuilder {
     this.spray = spray;
     this.interaction(3.9, 12.3, 1.5, () => spray.visible ? 'Cerrar ducha' : 'Abrir ducha', () => {
       spray.visible = !spray.visible;
+      if (!spray.visible) this.sim.showering = false;
+      window.RetroAudio.setShowerSound(spray.visible);
       window.RetroAudio.playClickSound();
     });
     // Step in to actually shower; step out when done.
@@ -513,7 +607,7 @@ class HouseBuilder {
       action: () => {
         if (!spray.visible) { this.notify('Abre primero la ducha'); return; }
         this.sim.showering = !this.sim.showering;
-        window.RetroAudio.setShowerSound(this.sim.showering);
+        window.RetroAudio.setShowerSound(spray.visible);
         this.notify(this.sim.showering ? '💧 Duchándote... qué a gusto' : 'Sales de la ducha, toalla por favor');
       }
     });
@@ -580,6 +674,27 @@ class HouseBuilder {
 
   // ---------------------------------------------------------- frame update
   update(delta) {
+    for (const tween of this.tweens) {
+      tween.elapsed += delta;
+      const t = Math.min(1, tween.elapsed / tween.duration);
+      const ease = t * t * t * (t * (t * 6 - 15) + 10);
+      tween.object[tween.axis] = THREE.MathUtils.lerp(tween.start, tween.end, ease);
+    }
+    this.tweens = this.tweens.filter(t => t.elapsed < t.duration);
+    if (this.activity) {
+      const activity = this.activity;
+      activity.elapsed += delta;
+      const t = Math.min(1, activity.elapsed / activity.duration);
+      activity.animate(t);
+      if (t === 1) {
+        this.activity = null;
+        activity.complete();
+      }
+    }
+    if (this.plateMesh) {
+      this.plateMesh.visible = !this.sim.plate.held;
+      this.plateFood.visible = !this.sim.plate.held && Boolean(this.sim.plate.content);
+    }
     const pan = this.sim.pan;
     if (pan.cooking && pan.content) {
       pan.elapsed += delta;
@@ -595,7 +710,7 @@ class HouseBuilder {
         this.notify(`${pan.content} está listo 🍳`);
       }
     }
-    if (this.sim.showering && this.spray) {
+    if (this.spray && this.spray.visible) {
       this.spray.children.forEach((drop, i) => {
         drop.position.y = 1.16 - ((performance.now() / 1000 * 1.4 + i * 0.19) % 1.3);
       });
