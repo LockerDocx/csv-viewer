@@ -9,6 +9,7 @@ class RetroAudioManager {
     this.ambientNode = null;
     this.ambientGain = null;
     this.footstepToggle = false;
+    this.showerActive = false;
   }
 
   init() {
@@ -32,6 +33,8 @@ class RetroAudioManager {
     if (this.showerNodes) {
       this.showerNodes.gain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.showerNodes.gain.gain.setValueAtTime(this.enabled ? 0.055 : 0, this.ctx.currentTime);
+    } else if (this.enabled && this.showerActive) {
+      this.setShowerSound(true);
     }
     return this.enabled;
   }
@@ -307,7 +310,9 @@ class RetroAudioManager {
 
   /** Looping shower/water sound; call again with false to stop. */
   setShowerSound(active) {
-    if (!this.ctx) return;
+    this.showerActive = active;
+    // Stopping an existing loop must work even when sound has been muted.
+    if (!this.ctx || (active && !this.enabled)) return;
     this.init();
     try {
       if (active && !this.showerNodes) {
@@ -324,7 +329,7 @@ class RetroAudioManager {
         filter.frequency.setValueAtTime(900, t);
         const gain = this.ctx.createGain();
         gain.gain.setValueAtTime(0.0, t);
-        gain.gain.linearRampToValueAtTime(this.enabled ? 0.055 : 0, t + 0.8);
+        gain.gain.linearRampToValueAtTime(0.055, t + 0.8);
         source.connect(filter);
         filter.connect(gain);
         gain.connect(this.ctx.destination);
@@ -333,7 +338,6 @@ class RetroAudioManager {
       } else if (!active && this.showerNodes) {
         const { source, gain } = this.showerNodes;
         const t = this.ctx.currentTime;
-        gain.gain.cancelScheduledValues(t);
         gain.gain.linearRampToValueAtTime(0, t + 0.6);
         setTimeout(() => { try { source.stop(); } catch (e) {} }, 700);
         this.showerNodes = null;

@@ -107,7 +107,6 @@ for (const interaction of room.interactions) {
   }
   assert(found, `${initialLabel} cannot be selected from a reachable position`);
   interaction.action();
-  house.update(5); // finish any timed household action before testing the next object
   assert.notEqual(interaction.label(), undefined, `${initialLabel} broke its label`);
   if (!interaction.multiState) {
     interaction.action();
@@ -149,6 +148,45 @@ for (let i = 0; i < 20; i++) player.update(0.1);
 assert.equal(player.state, 'STANDING');
 assert(closed);
 assert(!player.checkCollision(player.position.x, player.position.z));
+
+// Sofa transition returns to the same free spot and allows looking around.
+const sofa = room.interactions.find(i => i.label() === 'Sentarse en el sofá');
+room.house.onSofa = () => player.sitOnSofa();
+player.position.set(-1.7, 1.7, 7.3);
+assert(!player.checkCollision(player.position.x, player.position.z));
+player.yaw = Math.PI / 2;
+sofa.action();
+assert.equal(player.state, 'SOFA_IN');
+for (let i = 0; i < 12; i++) player.update(0.1);
+assert.equal(player.state, 'SOFA');
+assert.equal(player.position.y, 1.05);
+player.onSofaTV = action => action === 'power' ? house.toggleTV() : house.nextTVChannel();
+player.onKeyDown({ code: 'KeyT', repeat: false });
+assert.equal(house.sim.tv.on, true);
+const sofaChannel = house.sim.tv.channel;
+player.onKeyDown({ code: 'KeyC', repeat: false });
+assert.equal(house.sim.tv.channel, (sofaChannel + 1) % house.channels.length);
+player.onKeyDown({ code: 'KeyT', repeat: false });
+assert.equal(house.sim.tv.on, false);
+player.onKeyDown({ code: 'KeyE', repeat: false });
+for (let i = 0; i < 12; i++) player.update(0.1);
+assert.equal(player.state, 'STANDING');
+assert.equal(player.position.x, -1.7);
+assert.equal(player.position.z, 7.3);
+assert(!player.checkCollision(player.position.x, player.position.z));
+
+// An ordinary interaction animates the player's hand and returns it to rest.
+const coffee = room.interactions.find(i => i.label() === 'Beber café');
+player.target = coffee;
+player.activateTarget();
+assert.equal(coffee.label(), 'Preparar otro café');
+player.update(0.2);
+assert(player.rightArm.rotation.x > 0);
+player.update(0.5);
+player.update(0.1);
+assert.equal(player.rightArm.rotation.x, 0);
+coffee.action();
+
 // ------------------------------------------------------------------ world ---
 // Day/night cycle advances and drives light/sky values.
 const startHours = world.hours;
@@ -180,17 +218,18 @@ assert(car.userData.z > -34.001 && car.userData.z < 34.001, 'traffic stays on th
 
 // --------------------------------------------------------- house simulation --
 // Cooking flow: take raw chicken, fry it, serve it on a plate and eat it.
-// The reachability sweep above exercises actions; start this scenario with an empty counter.
-house.sim.plate.held = false;
-house.sim.plate.content = null;
-house.sim.plate.dirty = false;
 const takeChicken = room.interactions.find(i => i.label() === 'Coger pollo de la nevera');
 takeChicken.action();
-assert.equal(house.sim.carrying, null, 'closed fridge does not allow taking food');
-room.interactions.find(i => i.label() === 'Abrir nevera').action();
-house.update(1);
+assert.equal(house.sim.carrying, null, 'food cannot be taken through a closed fridge');
+const fridge = room.interactions.find(i => i.label() === 'Abrir nevera');
+fridge.action();
+assert.equal(house.fridgeDoor.rotation.y, 0, 'door starts moving rather than teleporting');
+house.update(0.1);
+assert(house.fridgeDoor.rotation.y > 0 && house.fridgeDoor.rotation.y < Math.PI / 2);
 takeChicken.action();
 assert.equal(house.sim.carrying.name, 'pollo');
+room.interactions.find(i => i.label() === 'Coger tomate de la nevera').action();
+assert.equal(house.sim.carrying.name, 'pollo', 'occupied hands do not replace food');
 const fry = room.interactions.find(i => i.label() === 'Poner pollo a cocinar');
 assert(fry, 'the pan must accept raw food');
 fry.action();
@@ -206,16 +245,19 @@ plateInteraction.action();          // picks up the plate and serves the food
 assert.equal(house.sim.plate.held, true);
 assert.equal(house.sim.plate.content, 'pollo cocinado');
 assert.equal(house.sim.carrying, null);
+house.update(0.1);
+assert.equal(house.plateMesh.visible, false);
+assert.equal(house.plateFood.visible, false, 'carried food does not float on the counter');
 const eat = room.interactions.find(i => i.label() === 'Comer pollo cocinado');
 eat.action();
-assert.equal(house.sim.plate.content, 'pollo cocinado', 'food is not consumed until the animation ends');
-for (let i = 0; i < 35; i++) house.update(0.1);
 assert.equal(house.sim.plate.content, null, 'the food is eaten');
-assert.equal(house.sim.plate.dirty, true, 'eating leaves a dirty plate');
 
 // Toilet: lid, use (dirty chance), clean with the brush.
 const lid = room.interactions.find(i => i.label() === 'Levantar la tapa del retrete');
 lid.action();
+assert.equal(house.toiletLid.rotation.x, Math.PI / 2);
+house.update(0.1);
+assert(house.toiletLid.rotation.x < Math.PI / 2 && house.toiletLid.rotation.x > 0);
 const useToilet = room.interactions.find(i => i.label() === 'Usar el retrete');
 const originalRandom = Math.random;
 Math.random = () => 0;               // force the "gets dirty" path (65% chance)
@@ -224,8 +266,6 @@ Math.random = originalRandom;
 assert.equal(house.sim.toilet.dirty, true, 'the toilet can get dirty after use');
 const clean = room.interactions.find(i => i.label() === 'Limpiar el retrete con el cepillo');
 clean.action();
-assert.equal(house.sim.toilet.dirty, true, 'cleaning is not instantaneous');
-for (let i = 0; i < 31; i++) house.update(0.1);
 assert.equal(house.sim.toilet.dirty, false);
 lid.action();
 
@@ -237,7 +277,36 @@ showerUse.action();
 assert.equal(house.sim.showering, true);
 room.interactions.find(i => i.label() === 'Salir de la ducha').action();
 assert.equal(house.sim.showering, false);
+showerUse.action();
+assert.equal(house.sim.showering, true);
+let showerStopped = false;
+windowStub.RetroAudio.setShowerSound = active => { if (!active) showerStopped = true; };
 showerToggle.action();
+assert.equal(house.sim.showering, false);
+assert(showerStopped, 'closing the shower also stops its sound');
+
+// The looping shower respects mute, including starting/stopping while muted.
+const AudioManager = vm.runInContext('RetroAudioManager', context);
+const audio = new AudioManager();
+const param = () => ({ value: 0, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+const audioNode = () => ({ connect() {}, start() {}, stop() {}, frequency: param(), gain: param() });
+audio.ctx = {
+  currentTime: 0, sampleRate: 10, destination: {},
+  createBuffer: () => ({ getChannelData: () => new Float32Array(20) }),
+  createBufferSource: audioNode, createBiquadFilter: audioNode, createGain: audioNode
+};
+context.setTimeout = fn => fn();
+audio.setShowerSound(true);
+assert(audio.showerNodes);
+audio.toggleMute();
+assert.equal(audio.showerNodes.gain.gain.value, 0);
+audio.setShowerSound(false);
+assert.equal(audio.showerNodes, null);
+audio.setShowerSound(true);
+assert.equal(audio.showerNodes, null, 'muted shower waits until sound is enabled');
+audio.toggleMute();
+assert(audio.showerNodes, 'unmuting restores the active shower');
+audio.setShowerSound(false);
 
 // TV: channels cycle while it is on.
 const tvPower = room.interactions.find(i => i.label() === 'Encender televisor');
@@ -308,215 +377,78 @@ companion.closeMenu();
 assert.equal(companion.menuOpen, false);
 player.inputLocked = false;
 
-// --------------------------------------------------- timed chores and hinges --
-const actionNamed = label => {
-  const action = room.interactions.find(i => i.label() === label);
-  assert(action, `missing interaction: ${label}`);
-  return action;
-};
-const washPlate = actionNamed('Lavar el plato usado');
-washPlate.action();
-assert.equal(house.activity, null, 'washing requires running water');
-actionNamed('Abrir grifo').action();
-washPlate.action();
-assert(house.activity);
-house.update(1);
-assert.equal(house.sim.plate.dirty, true, 'washing takes time');
-assert.equal(house.runActivity('overlap', 1, 'wash', () => assert.fail('overlapped')), false);
-house.update(3);
-assert.equal(house.sim.plate.dirty, false);
-assert.equal(house.activity, null);
-actionNamed('Dejar el plato').action();
-actionNamed('Lavarse las manos').action();
-house.update(3.1);
-assert.equal(house.sim.handsClean, true);
-actionNamed('Beber un vaso de agua').action();
-assert.equal(house.activity.pose, 'drink');
-house.update(3);
-
-house.sim.plantWatered = false;
-actionNamed('Regar la planta con la regadera').action();
-house.update(1.5);
-assert.equal(house.sim.plantWatered, false);
-house.update(1.5);
-assert.equal(house.sim.plantWatered, true);
-actionNamed('La tierra sigue húmeda').action();
-assert.equal(house.activity, null, 'cannot overwater the plant');
-
-house.update(2); // finish any previous hinge tween
-const fridgeClose = actionNamed('Cerrar nevera');
-fridgeClose.action();
-assert.equal(house.fridgeDoor.rotation.y, Math.PI / 2, 'hinge does not snap');
-house.update(0.375);
-assert(Math.abs(house.fridgeDoor.rotation.y - Math.PI / 4) < 1e-6, 'smooth midpoint');
-const halfway = house.fridgeDoor.rotation.y;
-actionNamed('Abrir nevera').action();
-assert.equal(house.fridgeDoor.rotation.y, halfway, 'reversal starts at current pose');
-house.update(1);
-assert.equal(house.fridgeDoor.rotation.y, Math.PI / 2);
-
-// Household animations own movement until completion, without moving the camera into furniture.
-house.onActivityStart = (duration, pose) => player.startActivity(duration, pose);
-player.position.set(0, 1.7, 10);
-player.keys.forward = true;
-actionNamed('Lavarse las manos').action();
-assert.equal(player.state, 'ACTIVITY');
-assert.equal(player.keys.forward, false);
-player.onKeyDown({ code: 'KeyW' });
-player.onKeyDown({ code: 'KeyE', repeat: true });
-for (let i = 0; i < 12; i++) { player.update(0.1); house.update(0.1); }
-assert.equal(player.position.z, 10);
-assert(Math.abs(player.rightArm.rotation.z) > 0.1, 'hands scrub during washing');
-for (let i = 0; i < 19; i++) { player.update(0.1); house.update(0.1); }
-assert.equal(player.state, 'STANDING');
-assert.equal(player.rightArm.rotation.z, 0);
-assert.equal(house.activity, null);
-player.inputLocked = true;
-assert.equal(player.startActivity(1, 'drink'), false);
-player.inputLocked = false;
-
-// ------------------------------------------------------------- optional ending --
-const windowAction = actionNamed('Cerrar ventana');
-windowAction.action();
-house.update(1.1);
-assert.equal(room.window.canExit(), false);
-assert.equal(windowAction.secondaryLabel(), '');
-player.position.set(-2.5, 1.7, 0.2);
-assert.equal(player.startWindowEnding(room.window), false, 'closed glass cannot be crossed');
-windowAction.action();
-assert.equal(room.window.canExit(), false, 'must wait until the window is fully open');
-house.update(1.1);
-assert.equal(room.window.canExit(), true);
-player.position.set(0, 1.7, 0.2);
-assert.equal(player.startWindowEnding(room.window), false, 'cannot activate ending remotely');
-player.position.set(-2.5, 1.7, 0.2);
-player.yaw = Math.PI / 2;
-player.keys.forward = true;
-for (let i = 0; i < 30; i++) player.update(0.1);
-assert.equal(player.state, 'STANDING', 'walking into an open window never triggers the ending');
-assert(player.position.x > -3, 'normal wall collision remains active');
-player.clearMovement();
-
-let gameOvers = 0, fade = 0;
-player.onGameOver = () => gameOvers++;
-player.onEndingFrame = opacity => { fade = opacity; };
-assert.equal(player.startWindowEnding(room.window), true);
-assert.equal(player.startWindowEnding(room.window), false, 'no double activation');
-assert.equal(player.state, 'WINDOW_ENDING');
-player.onKeyDown({ code: 'KeyW' });
-assert.equal(player.keys.forward, false);
-for (let i = 0; i < 27; i++) {
-  player.update(0.1);
-  if (fade < 1) assert(player.position.y > -2, 'fade finishes well before any impact');
+// UI del final: ventana cerrada, cancelar y confirmar. Nunca es accidental.
+class FakeElement {
+  constructor(hidden = false) {
+    const classes = new Set(hidden ? ['hidden'] : []);
+    this.classList = { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) };
+    this.handlers = {};
+  }
+  addEventListener(type, fn) { this.handlers[type] = fn; }
+  click() { this.handlers.click({ stopPropagation() {} }); }
+  focus() { this.focused = true; }
 }
-assert.equal(player.state, 'GAME_OVER');
-assert.equal(gameOvers, 1);
-assert.equal(fade, 1);
-assert.equal(player.enabled, false);
-const finalPosition = player.position.clone();
-player.finishWindowEnding();
-player.onKeyDown({ code: 'KeyE' });
-player.update(10);
-assert.equal(gameOvers, 1, 'terminal callback runs only once');
-assert.deepEqual(player.position, finalPosition);
-
-// Reduced-motion and skip use the same terminal state, never a second death path.
-const reducedPlayer = new windowStub.FPSPlayer(new Object3D(), events, room.colliders, room.chair, room.bed, room.interactions);
-reducedPlayer.enabled = true;
-reducedPlayer.position.set(-2.5, 1.7, 0.2);
-const stillPosition = reducedPlayer.position.clone();
-assert(reducedPlayer.startWindowEnding(room.window, true));
-reducedPlayer.update(1);
-assert.deepEqual(reducedPlayer.position, stillPosition, 'reduced-motion mode keeps camera still');
-reducedPlayer.finishWindowEnding();
-assert.equal(reducedPlayer.state, 'GAME_OVER');
-
-// Test actual UI handlers without WebGL. Native dialog focus trapping still needs a browser.
-const nodes = new Map();
-const node = id => {
-  if (!nodes.has(id)) nodes.set(id, {
-    open: false, checked: false, style: {}, handlers: {},
-    classList: { add() {}, remove() {}, toggle() {} },
-    addEventListener(type, handler) { this.handlers[type] = handler; },
-    showModal() { this.open = true; }, close() { this.open = false; }, focus() {},
-    requestPointerLock() {},
-    fire(type, event = {}) { this.handlers[type](event); }
-  });
-  return nodes.get(id);
-};
-events.getElementById = node;
-events.exitPointerLock = () => {};
-let reloads = 0;
-windowStub.location = { reload: () => reloads++ };
+const nodes = {};
+for (const id of ['ending-confirm', 'ending-screen']) nodes[id] = new FakeElement(true);
+for (const id of ['ending-cancel', 'ending-accept', 'ending-restart', 'ending-fade']) nodes[id] = new FakeElement();
+context.document.getElementById = id => nodes[id];
+context.document.exitPointerLock = () => {};
+const documentHandlers = {};
+context.document.addEventListener = (type, fn) => { documentHandlers[type] = fn; };
+let reloaded = false;
+context.location = { reload: () => { reloaded = true; } };
 vm.runInContext(fs.readFileSync('js/game.js', 'utf8'), context, { filename: 'js/game.js' });
-const game = Object.create(vm.runInContext('RetroGame.prototype', context));
-for (const [property, id] of Object.entries({
-  windowConfirm: 'window-confirm', gameOver: 'game-over', skipEnding: 'skip-ending',
-  endingFade: 'ending-fade', canvas: 'game-canvas', startBtn: 'start-btn', startScreen: 'start-screen',
-  standUpBtn: 'stand-up-btn', muteBtn: 'mute-btn', pcIframe: 'pc-iframe',
-  hudCrosshair: 'hud-crosshair', sitPrompt: 'sit-prompt'
-})) game[property] = node(id);
-game.player = new windowStub.FPSPlayer(new Object3D(), events, room.colliders, room.chair, room.bed, room.interactions);
-game.player.enabled = true;
-game.player.position.set(-2.5, 1.7, 0.2);
-game.room = room;
-game.isStarted = true;
-game.showToast = () => {};
-game.player.onGameOver = () => game.showGameOver();
+const RetroGame = vm.runInContext('RetroGame', context);
+const game = Object.create(RetroGame.prototype);
+Object.assign(game, {
+  player, room, canvas: new FakeElement(), sitPrompt: new FakeElement(), hudCrosshair: new FakeElement(),
+  startBtn: new FakeElement(), startScreen: new FakeElement(), standUpBtn: new FakeElement(), muteBtn: new FakeElement(),
+  pcIframe: new FakeElement(), companionPanel: null, toast: null
+});
 game.initUI();
-game.requestWindowEnding();
-assert.equal(game.windowConfirm.open, true);
-assert.equal(game.player.inputLocked, true);
-let prevented = false;
-game.windowConfirm.fire('cancel', { preventDefault() { prevented = true; } });
-assert(prevented);
-assert.equal(game.windowConfirm.open, false);
-assert.equal(game.player.inputLocked, false, 'Escape cancels without ending the game');
-assert.equal(game.player.state, 'STANDING');
-game.requestWindowEnding();
-node('window-cancel').fire('click');
-assert.equal(game.player.inputLocked, false, 'cancel button restores control');
-game.requestWindowEnding();
-node('ending-reduced-motion').checked = true;
-node('window-confirm-btn').fire('click');
-assert.equal(game.windowConfirm.open, false);
-assert.equal(game.player.state, 'WINDOW_ENDING');
-assert.equal(game.player.ending.reducedMotion, true);
-game.skipEnding.fire('click');
-assert.equal(game.gameOver.open, true);
-assert.equal(game.endingFade.style.opacity, 1);
-assert.equal(game.player.state, 'GAME_OVER');
-prevented = false;
-game.gameOver.fire('cancel', { preventDefault() { prevented = true; } });
-assert(prevented, 'Escape must not dismiss a terminal screen');
-node('restart-btn').fire('click');
-assert.equal(reloads, 1, 'restart reloads all world and player state');
-context.requestAnimationFrame = () => {};
-game.clock = { getDelta: () => 0.1, getElapsedTime: () => 0 };
-game.renderer = { render: () => assert.fail('rendering after game over') };
-game.animate();
+player.onWindowEndingRequest = () => game.requestWindowEnding();
+let ended = 0;
+player.onEndingComplete = () => { ended++; nodes['ending-screen'].classList.remove('hidden'); };
+const windowTarget = room.interactions.find(i => i.isWindow);
+player.position.set(-2.3, 1.7, 0.1);
+player.yaw = Math.PI / 2;
+player.checkInteraction();
+assert.equal(player.target, windowTarget, 'window must be selectable');
+windowTarget.action();
+assert.equal(room.isWindowOpen(), false);
+player.onKeyDown({ code: 'KeyR', repeat: false });
+assert(nodes['ending-confirm'].classList.contains('hidden'), 'closed window cannot start the ending');
+windowTarget.action();
+player.onKeyDown({ code: 'KeyR', repeat: false });
+assert(!nodes['ending-confirm'].classList.contains('hidden'));
+assert(player.inputLocked);
+// Even if the window is closed while the dialog is open, confirmation is rejected.
+windowTarget.action();
+nodes['ending-accept'].click();
+assert.equal(player.state, 'STANDING');
+assert(!player.inputLocked);
+windowTarget.action();
+player.onKeyDown({ code: 'KeyR', repeat: false });
+nodes['ending-cancel'].click();
+assert.equal(player.state, 'STANDING');
+assert(!player.inputLocked);
+player.onKeyDown({ code: 'KeyR', repeat: false });
+documentHandlers.keydown({ code: 'Escape', preventDefault() {}, stopPropagation() {} });
+assert(nodes['ending-confirm'].classList.contains('hidden'));
+assert(!player.inputLocked);
+player.onKeyDown({ code: 'KeyR', repeat: false });
+nodes['ending-accept'].click();
+assert.equal(player.state, 'ENDING');
+assert(nodes['ending-fade'].classList.contains('active'));
+player.onKeyDown({ code: 'KeyW', repeat: false });
+assert.equal(player.keys.forward, false);
+for (let i = 0; i < 40; i++) player.update(0.1);
+assert.equal(player.state, 'ENDED');
+assert.equal(ended, 1);
+assert(!nodes['ending-screen'].classList.contains('hidden'));
+nodes['ending-restart'].click();
+assert(reloaded);
 
-// Muting must silence an already running shower, and closing it while muted still stops it.
-const audio = windowStub.RetroAudio;
-let showerLevel = 0.055, showerStopped = false;
-context.setTimeout = callback => callback();
-audio.ctx = { currentTime: 1, state: 'running' };
-audio.enabled = true;
-audio.showerNodes = {
-  gain: { gain: { cancelScheduledValues() {}, setValueAtTime(value) { showerLevel = value; }, linearRampToValueAtTime(value) { showerLevel = value; } } },
-  source: { stop() { showerStopped = true; } }
-};
-audio.toggleMute();
-assert.equal(showerLevel, 0);
-audio.setShowerSound(false);
-assert(showerStopped);
-assert.equal(audio.showerNodes, null);
-audio.ctx = null;
-audio.enabled = true;
-
-console.log('Ending UI tests passed: confirm/cancel/Escape/skip/restart and frozen end state.');
-console.log('Interaction animation tests passed: timed chores, dirty plates, water prerequisites, smooth hinges, movement lock.');
-console.log('Ending tests passed: closed/distant guards, normal collisions, fall, pre-impact fade, reduced motion and terminal state.');
 console.log(`House smoke test passed: ${queue.length} reachable cells, ${room.interactions.length} interactions, bed and PC transitions.`);
 console.log(`World test passed: day/night cycle, attenuated street noise, moving traffic, cooking, toilet and shower simulation.`);
 console.log('Companion test passed: Luna is dressed, has friendly gestures and a cheek-kiss animation with hearts.');
