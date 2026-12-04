@@ -22,6 +22,13 @@ class RetroGame {
     this.companionPanel = document.getElementById('companion-panel');
     this.affectionBadge = document.getElementById('affection-badge');
     this.companionFade = document.getElementById('companion-fade');
+    this.activityStatus = document.getElementById('activity-status');
+    this.activityLabel = document.getElementById('activity-label');
+    this.activityProgress = document.getElementById('activity-progress');
+    this.windowConfirm = document.getElementById('window-confirm');
+    this.endingFade = document.getElementById('ending-fade');
+    this.gameOver = document.getElementById('game-over');
+    this.skipEnding = document.getElementById('skip-ending');
     this.toastTimer = null;
     this.companionFadeTimers = [];
 
@@ -98,16 +105,15 @@ class RetroGame {
     this.player.onStandUp = () => this.handleStandUp();
     this.player.onCompanionGesture = (gesture) => this.handleCompanionGesture(gesture);
     this.player.onCompanionEnd = () => this.endCompanionMoment();
-    this.room.house.onSofa = () => this.player.sitOnSofa();
-    this.player.onSofaTV = (action) => action === 'power' ? this.room.house.toggleTV() : this.room.house.nextTVChannel();
-    this.player.onWindowEndingRequest = () => this.requestWindowEnding();
-    this.player.onEndingComplete = () => {
-      window.RetroAudio.setShowerSound(false);
-      if (window.RetroAudio.enabled) window.RetroAudio.toggleMute();
-      window.RetroAudio.setStreetLevel(0);
-      document.getElementById('ending-screen').classList.remove('hidden');
-      document.getElementById('ending-restart').focus();
+
+    this.room.house.onActivityStart = (duration, pose) => {
+      if (!this.player.startActivity(duration, pose)) return false;
+      if (['wash', 'pour', 'scrub'].includes(pose)) window.RetroAudio.playWaterFillSound();
+      return true;
     };
+    this.room.window.onRequestEnding = () => this.requestWindowEnding();
+    this.player.onEndingFrame = opacity => { this.endingFade.style.opacity = opacity; };
+    this.player.onGameOver = () => this.showGameOver();
 
     // 6. UI Handlers
     this.initUI();
@@ -123,6 +129,14 @@ class RetroGame {
   }
 
   initUI() {
+    document.getElementById('window-cancel').addEventListener('click', () => this.cancelWindowEnding());
+    this.windowConfirm.addEventListener('cancel', e => { e.preventDefault(); this.cancelWindowEnding(); });
+    document.getElementById('window-confirm-btn').addEventListener('click', () => this.confirmWindowEnding());
+    this.skipEnding.addEventListener('click', () => this.player.finishWindowEnding());
+    this.gameOver.addEventListener('cancel', e => e.preventDefault());
+    document.getElementById('restart-btn').addEventListener('click', () => window.location.reload());
+    document.getElementById('ending-reduced-motion').checked = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
     // Start Button
     this.startBtn.addEventListener('click', () => {
       this.startScreen.classList.add('hidden');
@@ -166,32 +180,6 @@ class RetroGame {
     this.pcIframe.addEventListener('load', attachIframeKeyListeners);
     attachIframeKeyListeners();
 
-    const confirm = document.getElementById('ending-confirm');
-    const cancel = () => {
-      confirm.classList.add('hidden');
-      this.player.inputLocked = false;
-      this.canvas.focus();
-    };
-    document.getElementById('ending-cancel').addEventListener('click', cancel);
-    document.getElementById('ending-accept').addEventListener('click', () => {
-      // Revalidar también al confirmar, por si ha cambiado el estado.
-      if (!this.room.isWindowOpen() || this.player.state !== 'STANDING') { cancel(); return; }
-      confirm.classList.add('hidden');
-      if (this.player.startWindowEnding()) {
-        document.getElementById('ending-fade').classList.add('active');
-        this.hudCrosshair.classList.add('hidden');
-        this.sitPrompt.classList.add('hidden');
-      }
-    });
-    document.getElementById('ending-restart').addEventListener('click', () => location.reload());
-    document.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && !confirm.classList.contains('hidden')) {
-        e.preventDefault();
-        e.stopPropagation();
-        cancel();
-      }
-    }, true);
-
     // Menú de gestos de Luna.
     if (this.companionPanel) {
       this.companionPanel.querySelectorAll('[data-gesture]').forEach(button => {
@@ -219,16 +207,49 @@ class RetroGame {
   }
 
   requestWindowEnding() {
-    if (!this.player || this.player.state !== 'STANDING' || this.player.inputLocked || !this.player.target || !this.player.target.isWindow) return;
-    if (!this.room.isWindowOpen()) {
-      this.showToast('Abre la ventana primero');
-      return;
-    }
+    if (!this.isStarted || this.player.state !== 'STANDING' || this.player.inputLocked || !this.room.window.canExit()) return;
+    if (Math.hypot(this.player.position.x + 3.25, this.player.position.z - 0.2) > 1.6) return;
     this.player.clearMovement();
     this.player.inputLocked = true;
     if (document.exitPointerLock) document.exitPointerLock();
-    document.getElementById('ending-confirm').classList.remove('hidden');
-    document.getElementById('ending-cancel').focus();
+    this.windowConfirm.showModal();
+    document.getElementById('window-cancel').focus();
+  }
+
+  cancelWindowEnding() {
+    if (!this.windowConfirm.open) return;
+    this.windowConfirm.close();
+    this.player.inputLocked = false;
+    this.player.clearMovement();
+    this.canvas.focus();
+    this.showToast('Sigues en casa. Haz clic en el juego para volver a mirar.');
+  }
+
+  confirmWindowEnding() {
+    if (!this.windowConfirm.open) return;
+    const reduced = document.getElementById('ending-reduced-motion').checked;
+    this.windowConfirm.close();
+    if (!this.player.startWindowEnding(this.room.window, reduced)) {
+      this.player.inputLocked = false;
+      this.showToast('Acércate al centro de la ventana abierta, sin muebles delante.');
+      this.canvas.focus();
+      return;
+    }
+    this.hudCrosshair.classList.add('hidden');
+    this.sitPrompt.classList.add('hidden');
+    document.getElementById('resume-look-hint').classList.add('hidden');
+    this.skipEnding.classList.remove('hidden');
+    this.skipEnding.focus();
+  }
+
+  showGameOver() {
+    this.skipEnding.classList.add('hidden');
+    this.endingFade.style.opacity = 1;
+    if (document.exitPointerLock) document.exitPointerLock();
+    const audio = window.RetroAudio;
+    if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend();
+    this.gameOver.showModal();
+    document.getElementById('restart-btn').focus();
   }
 
   // ------------------------------------------------------- Luna / compañera
@@ -366,10 +387,13 @@ class RetroGame {
 
     const delta = Math.min(this.clock.getDelta(), 0.1);
     const time = this.clock.getElapsedTime();
+    // A terminal state: no simulation, audio automation or world rendering behind the ending.
+    if (this.player && this.player.state === 'GAME_OVER') return;
 
     // Update Player & Room
     if (this.player) {
       this.player.update(delta);
+      if (this.player.state === 'GAME_OVER') return;
       const { x, z } = this.player.position;
       const area = z < 2.8 ? 'Dormitorio' : z < 4.6 ? 'Recibidor' : z < 8.2 ? 'Salón' : x > 3.4 ? 'Baño' : 'Cocina';
       if (this.roomName.textContent !== area) this.roomName.textContent = area;
@@ -377,10 +401,10 @@ class RetroGame {
       // Show the action the player is looking at, or the bed exit controls.
       const target = this.player.state === 'STANDING' && !this.player.inputLocked && this.player.target;
       const lying = this.player.state === 'LYING';
-      const sofa = this.player.state === 'SOFA';
-      if (this.isStarted && !this.player.inputLocked && (target || lying || sofa)) {
-        this.sitPrompt.querySelector('.prompt-text').textContent = lying ? 'Levantarse de la cama' : sofa ? 'Levantarse del sofá' : target.label();
-        this.sitPrompt.querySelector('.prompt-sub').textContent = sofa ? 'E / Q / ESC: levantarse · T: TV · C: canal' : lying ? 'Pulsa E, Q o ESC para levantarte' : target.isWindow && this.room.isWindowOpen() ? 'E: cerrar ventana · R: final alternativo' : 'Pulsa E o haz clic para interactuar';
+      if (this.isStarted && !this.player.inputLocked && (target || lying)) {
+        this.sitPrompt.querySelector('.prompt-text').textContent = lying ? 'Levantarse de la cama' : target.label();
+        const secondary = target && target.secondaryLabel ? target.secondaryLabel() : '';
+        this.sitPrompt.querySelector('.prompt-sub').textContent = lying ? 'Pulsa E, Q o ESC para levantarte' : secondary || 'Pulsa E o haz clic para interactuar';
         this.sitPrompt.classList.remove('hidden');
       } else {
         this.sitPrompt.classList.add('hidden');
@@ -389,7 +413,7 @@ class RetroGame {
     }
 
     if (this.room) {
-      if (this.player.state !== 'ENDED') this.room.update(time, delta, this.player.position);
+      this.room.update(time, delta, this.player.position);
       // Day/night clock and carrying badge.
       const world = this.room.world;
       if (world && this.worldClock) {
@@ -401,9 +425,22 @@ class RetroGame {
         const plate = this.room.house.sim.plate;
         let text = '';
         if (carrying) text = `Manos: ${carrying.name}${carrying.cooked ? ' (cocinado)' : ''}`;
-        if (plate.held) text = `${text ? text + ' · ' : ''}Plato${plate.content ? ` con ${plate.content}` : ' limpio'}`;
+        if (plate.held) text = `${text ? text + ' · ' : ''}Plato${plate.content ? ` con ${plate.content}` : plate.dirty ? ' sucio' : ' limpio'}`;
         this.carryBadge.textContent = text;
         this.carryBadge.classList.toggle('hidden', !text);
+        const active = this.room.house.activity;
+        this.activityStatus.classList.toggle('hidden', !active);
+        if (active) {
+          if (this.activityLabel.textContent !== active.label) this.activityLabel.textContent = active.label;
+          this.activityProgress.value = Math.min(1, active.elapsed / active.duration);
+        }
+        const handsVisible = ['STANDING', 'ACTIVITY'].includes(this.player.state);
+        this.player.heldPlate.visible = handsVisible && plate.held;
+        this.player.heldFood.visible = Boolean(plate.content);
+        this.player.heldPlate.material.color.setHex(plate.dirty ? 0xb7aa86 : 0xe9e5da);
+        const action = this.player.activity;
+        this.player.spoon.visible = Boolean(action && action.pose === 'eat');
+        this.player.drinkingGlass.visible = Boolean(action && action.pose === 'drink' && action.elapsed / action.duration > 0.12 && action.elapsed / action.duration < 0.88);
       }
     }
 

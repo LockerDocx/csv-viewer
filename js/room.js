@@ -52,8 +52,8 @@ class RoomBuilder {
       interactions: this.interactiveObjects,
       dynamicScreen: this.dynamicScreen,
       world: this.world,
+      window: this.windowState,
       companion: this.companion,
-      isWindowOpen: () => this.windowOpen,
       house,
       update: (time, delta, playerPos) => this.update(time, delta, playerPos)
     };
@@ -209,16 +209,21 @@ class RoomBuilder {
     for (const z of [0, winW]) framePiece(0, 0, z, 0.05, winH, 0.05, leaf);
     for (const y of [-winH / 2, winH / 2]) framePiece(0, y, winW / 2, 0.05, 0.05, winW, leaf);
     this.scene.add(leaf);
-    this.windowLeaf = leaf;
-    this.windowOpen = true;
-    leaf.rotation.y = Math.PI / 3;
+    // Opens outward so the leaf does not sweep through the walking area.
+    leaf.rotation.y = -Math.PI / 2;
+    this.windowState = { open: true, leaf, onRequestEnding: null };
+    this.windowState.canExit = () => this.windowState.open && leaf.rotation.y < -1.5;
     this.interactiveObjects.push({
       position: new THREE.Vector3(-3.25, 1.5, 0.2), range: 1.6,
-      isWindow: true,
-      label: () => this.windowOpen ? 'Cerrar ventana' : 'Abrir ventana',
+      label: () => this.windowState.open ? 'Cerrar ventana' : 'Abrir ventana',
+      secondaryLabel: () => this.windowState.canExit() ? '[R] Saltar por la ventana (final opcional)' : '',
+      secondaryAction: () => {
+        if (this.windowState.canExit() && this.windowState.onRequestEnding) this.windowState.onRequestEnding();
+      },
       action: () => {
-        this.windowOpen = !this.windowOpen;
-        if (this.world) this.world.setOpenWindow(this.windowOpen);
+        this.windowState.open = !this.windowState.open;
+        this.house.tween(leaf.rotation, 'y', this.windowState.open ? -Math.PI / 2 : 0, 1);
+        if (this.world) this.world.setOpenWindow(this.windowState.open);
         window.RetroAudio.playClickSound();
       }
     });
@@ -442,17 +447,6 @@ class RoomBuilder {
     coffee.rotation.x = -Math.PI / 2;
     coffee.position.set(-0.35, topY + 0.098, 0.22);
     deskGroup.add(coffee);
-    let coffeeFull = true;
-    this.interactiveObjects.push({
-      position: new THREE.Vector3(-0.45, 0.85, -1.95), range: 1.45,
-      label: () => coffeeFull ? 'Beber café' : 'Preparar otro café',
-      action: () => {
-        coffeeFull = !coffeeFull;
-        coffee.visible = coffeeFull;
-        window.RetroAudio.playClickSound();
-        if (window.retroNotify) window.retroNotify(coffeeFull ? 'Una taza de café recién preparada' : 'Disfrutas del café caliente');
-      }
-    });
 
     // Sticky Note Pad
     const padYellowMat = new THREE.MeshStandardMaterial({ color: 0xfff566, roughness: 0.8 });
@@ -920,10 +914,6 @@ class RoomBuilder {
   }
 
   update(time, delta = 0, playerPos = null) {
-    if (this.windowLeaf) {
-      const target = this.windowOpen ? Math.PI / 3 : 0;
-      this.windowLeaf.rotation.y += (target - this.windowLeaf.rotation.y) * (1 - Math.exp(-4 * delta));
-    }
     if (this.dynamicScreen) {
       this.dynamicScreen.update(time);
     }

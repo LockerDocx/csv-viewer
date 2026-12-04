@@ -65,10 +65,10 @@ class FPSPlayer {
     this.onStandUp = null;
     this.onCompanionGesture = null;
     this.onCompanionEnd = null;
-    this.onWindowEndingRequest = null;
-    this.onEndingComplete = null;
-    this.onSofaTV = null;
-    this.reachTime = 0;
+    this.onEndingFrame = null;
+    this.onGameOver = null;
+    this.activity = null;
+    this.ending = null;
 
     // Compañera y transición de gestos cariñosos (siempre no explícitos).
     this.companion = null;
@@ -144,6 +144,31 @@ class FPSPlayer {
     this.rightArm.position.set(0.24, -0.26, -0.42);
     this.armsGroup.add(this.rightArm);
 
+    // Reusable props; no geometry or materials are allocated during animation.
+    this.heldPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.025, 20),
+      new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.6 }));
+    this.heldPlate.position.set(-0.13, -0.35, -0.45);
+    this.camera.add(this.heldPlate);
+    this.heldFood = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xb77a49, roughness: 0.65 }));
+    this.heldFood.position.set(0, 0.04, 0);
+    this.heldPlate.add(this.heldFood);
+    this.drinkingGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.14, 16),
+      new THREE.MeshStandardMaterial({ color: 0xb9d9df, transparent: true, opacity: 0.6, roughness: 0.15 }));
+    this.drinkingGlass.position.set(0, -0.12, 0.13);
+    this.rightArm.add(this.drinkingGlass);
+    this.spoon = new THREE.Group();
+    const utensil = new THREE.MeshStandardMaterial({ color: 0xb9bfc3, metalness: 0.75, roughness: 0.25 });
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.14), utensil);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), utensil);
+    bowl.scale.set(1, 0.2, 1.4);
+    bowl.position.z = -0.085;
+    this.spoon.add(handle);
+    this.spoon.add(bowl);
+    this.spoon.position.set(0, -0.15, 0.11);
+    this.rightArm.add(this.spoon);
+    this.heldPlate.visible = this.drinkingGlass.visible = this.spoon.visible = false;
+
     // 2. Visible Male Body when looking down (Torso, Jeans, Shoes)
     this.bodyGroup = new THREE.Group();
     this.camera.add(this.bodyGroup);
@@ -180,20 +205,21 @@ class FPSPlayer {
     // Pointer Lock
     this.domElement.addEventListener('click', () => {
       if (!this.enabled || this.inputLocked) return;
-      if ((this.state === 'STANDING' || this.state === 'LYING' || this.state === 'SOFA') && !this.isLocked) {
+      if ((this.state === 'STANDING' || this.state === 'LYING') && !this.isLocked) {
         this.domElement.requestPointerLock();
       } else if (this.state === 'STANDING' && this.isLocked && this.target) {
-        this.activateTarget();
+        this.interact();
       }
     });
 
     document.addEventListener('pointerlockchange', () => {
       this.isLocked = document.pointerLockElement === this.domElement;
+      if (!this.isLocked) this.clearMovement();
     });
 
     // Mouse look
     document.addEventListener('mousemove', (e) => {
-      if (!this.isLocked || (this.state !== 'STANDING' && this.state !== 'LYING' && this.state !== 'SOFA')) return;
+      if (!this.enabled || this.inputLocked || !this.isLocked || (this.state !== 'STANDING' && this.state !== 'LYING')) return;
 
       const sensitivity = 0.0022;
       this.yaw -= e.movementX * sensitivity;
@@ -227,15 +253,12 @@ class FPSPlayer {
         case 'KeyE':
         case 'KeyF':
         case 'Enter':
-          if (!e.repeat && this.target) this.activateTarget();
+          if (!e.repeat) this.interact();
           break;
         case 'KeyR':
-          if (!e.repeat && this.target && this.target.isWindow && this.onWindowEndingRequest) this.onWindowEndingRequest();
+          if (!e.repeat && this.target && this.target.secondaryAction) this.target.secondaryAction();
           break;
       }
-    } else if (this.state === 'SOFA') {
-      if (!e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape')) this.leaveSofa();
-      else if (!e.repeat && this.onSofaTV && (e.code === 'KeyT' || e.code === 'KeyC')) this.onSofaTV(e.code === 'KeyT' ? 'power' : 'channel');
     } else if (this.state === 'LYING') {
       if (!e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape')) this.getOutOfBed();
     } else if (this.state === 'SEATED') {
@@ -271,92 +294,118 @@ class FPSPlayer {
     this.velocity.set(0, 0, 0);
   }
 
-  activateTarget() {
-    if (!this.target || this.state !== 'STANDING') return;
+  interact() {
+    if (!this.enabled || this.inputLocked || this.state !== 'STANDING' || !this.target) return;
     this.target.action();
-    if (this.state === 'STANDING' && !this.inputLocked) this.reachTime = 0.65;
+    // Longer activities and menus take ownership of the pose themselves.
+    if (this.state === 'STANDING' && !this.inputLocked) this.startActivity(0.65, 'reach');
   }
 
-  // Sentarse conserva el punto de retorno para no quedar atrapado en muebles.
-  sitOnSofa() {
-    if (this.state !== 'STANDING') return;
-    this.returnPosition.copy(this.position);
-    this.returnYaw = this.yaw;
-    this.returnPitch = this.pitch;
-    this.clearMovement();
-    this.state = 'SOFA_IN';
-    this.transTime = 0;
-    this.transDuration = 1;
-    this.transStartPos.copy(this.position);
-    this.transEndPos.set(-2.32, 1.05, 6.7);
-    this.transStartYaw = this.yaw;
-    let dy = -Math.PI / 2 - this.yaw;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    this.transEndYaw = this.yaw + dy;
-    this.transStartPitch = this.pitch;
-    this.transEndPitch = 0;
-    window.RetroAudio.playChairSound();
+  resetArms() {
+    this.leftArm.position.set(-0.24, -0.26, -0.42);
+    this.rightArm.position.set(0.24, -0.26, -0.42);
+    this.leftArm.rotation.set(0, 0, 0);
+    this.rightArm.rotation.set(0, 0, 0);
   }
 
-  leaveSofa() {
-    if (this.state !== 'SOFA') return;
-    this.state = 'SOFA_OUT';
-    this.transTime = 0;
-    this.transDuration = 0.9;
-    this.transStartPos.copy(this.position);
-    this.transEndPos.copy(this.returnPosition);
-    this.transStartYaw = this.yaw;
-    this.transEndYaw = this.returnYaw;
-    this.transStartPitch = this.pitch;
-    this.transEndPitch = this.returnPitch;
-    window.RetroAudio.playChairSound();
-  }
-
-  updateSofaTransition(delta) {
-    this.transTime += delta;
-    const t = Math.min(1, this.transTime / this.transDuration);
-    const ease = t * t * (3 - 2 * t);
-    this.position.lerpVectors(this.transStartPos, this.transEndPos, ease);
-    this.yaw = THREE.MathUtils.lerp(this.transStartYaw, this.transEndYaw, ease);
-    this.pitch = THREE.MathUtils.lerp(this.transStartPitch, this.transEndPitch, ease);
-    if (t >= 1) this.state = this.state === 'SOFA_IN' ? 'SOFA' : 'STANDING';
-  }
-
-  // El final se sugiere con un fundido, sin mostrar impacto ni lesiones.
-  startWindowEnding() {
-    if (this.state !== 'STANDING') return false;
+  startActivity(duration, pose) {
+    if (!this.enabled || this.inputLocked || this.state !== 'STANDING') return false;
     this.clearMovement();
     this.target = null;
-    this.state = 'ENDING';
-    this.transTime = 0;
-    this.transStartPos.copy(this.position);
-    this.transStartYaw = this.yaw;
-    let dy = Math.PI / 2 - this.yaw;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    this.transEndYaw = this.yaw + dy;
-    this.transStartPitch = this.pitch;
-    this.armsGroup.visible = false;
-    this.bodyGroup.visible = false;
+    this.state = 'ACTIVITY';
+    this.activity = { elapsed: 0, duration, pose };
+    return true;
+  }
+
+  updateActivity(delta) {
+    const activity = this.activity;
+    activity.elapsed += delta;
+    const t = Math.min(1, activity.elapsed / activity.duration);
+    // Slow anticipation/recovery around the repeated working motion.
+    const envelope = Math.sin(Math.PI * t) ** 2;
+    const work = Math.sin(t * Math.PI * 12) * envelope;
+    this.resetArms();
+    this.rightArm.position.y += envelope * 0.16;
+    this.rightArm.position.z -= envelope * 0.16;
+    this.rightArm.rotation.x = envelope * 0.35;
+    if (activity.pose === 'wash' || activity.pose === 'scrub') {
+      this.leftArm.position.x += envelope * 0.12;
+      this.rightArm.position.x -= envelope * 0.12;
+      this.leftArm.position.y += envelope * 0.12;
+      this.rightArm.rotation.z = work * 0.3;
+      this.leftArm.rotation.z = -work * 0.3;
+    } else if (activity.pose === 'eat' || activity.pose === 'drink') {
+      this.rightArm.position.y += envelope * 0.12;
+      this.rightArm.position.z += envelope * 0.22;
+      this.rightArm.rotation.x = -envelope * 0.6;
+    } else if (activity.pose === 'pour') {
+      this.rightArm.rotation.z = envelope * 0.45;
+    }
+    if (t === 1) {
+      this.activity = null;
+      this.state = 'STANDING';
+      this.resetArms();
+    }
+  }
+
+  // The normal wall collider is never removed. Only a confirmed cinematic can exit.
+  startWindowEnding(windowState, reducedMotion = false) {
+    if (!this.enabled || this.state !== 'STANDING' || !windowState.canExit()) return false;
+    if (Math.hypot(this.position.x + 3.25, this.position.z - 0.2) > 1.6) return false;
+    const approach = new THREE.Vector3(-2.72, 1.7, 0.2);
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      if (this.checkCollision(THREE.MathUtils.lerp(this.position.x, approach.x, t),
+        THREE.MathUtils.lerp(this.position.z, approach.z, t))) return false;
+    }
+    this.clearMovement();
+    this.target = null;
+    this.inputLocked = true;
+    this.state = 'WINDOW_ENDING';
+    this.ending = { elapsed: 0, start: this.position.clone(), yaw: this.yaw, pitch: this.pitch, approach, reducedMotion };
     return true;
   }
 
   updateWindowEnding(delta) {
-    this.transTime += delta;
-    const t = Math.min(1, this.transTime / 3.4);
-    const approach = Math.min(1, t / 0.65);
-    const ease = approach * approach * (3 - 2 * approach);
-    const descent = Math.max(0, (t - 0.65) / 0.35);
-    this.position.x = THREE.MathUtils.lerp(this.transStartPos.x, -3.15, ease) - descent * 0.6;
-    this.position.y = this.transStartPos.y + Math.sin(approach * Math.PI) * 0.12 - descent * descent * 2;
-    this.position.z = THREE.MathUtils.lerp(this.transStartPos.z, 0.2, ease);
-    this.yaw = THREE.MathUtils.lerp(this.transStartYaw, this.transEndYaw, ease);
-    this.pitch = THREE.MathUtils.lerp(this.transStartPitch, -0.15, ease);
-    if (t >= 1) {
-      this.state = 'ENDED';
-      if (this.onEndingComplete) this.onEndingComplete();
+    const ending = this.ending;
+    ending.elapsed += delta;
+    const time = ending.elapsed;
+    const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    if (!ending.reducedMotion) {
+      if (time < 0.8) {
+        const t = smooth(time / 0.8);
+        this.position.lerpVectors(ending.start, ending.approach, t);
+        const turn = Math.atan2(Math.sin(Math.PI / 2 - ending.yaw), Math.cos(Math.PI / 2 - ending.yaw));
+        this.yaw = ending.yaw + turn * t;
+        this.pitch = THREE.MathUtils.lerp(ending.pitch, -0.12, t);
+      } else if (time < 1.6) {
+        const t = smooth((time - 0.8) / 0.8);
+        this.position.set(THREE.MathUtils.lerp(-2.72, -3.85, t), 1.7 + 0.2 * Math.sin(t * Math.PI / 2), 0.2);
+        this.pitch = -0.12 - t * 0.18;
+        this.leftArm.position.y = this.rightArm.position.y = -0.26 + Math.sin(t * Math.PI) * 0.18;
+        this.bodyGroup.visible = false;
+      } else {
+        // A short ballistic arc. Cut to black well above the pavement (y = -5.4).
+        const t = Math.min(time - 1.6, 1.05);
+        this.position.set(-3.85 - t * 1.1, 1.9 - 4.905 * t * t, 0.2);
+        this.pitch = -0.3 - t * 0.3;
+        this.leftArm.rotation.z = -t * 0.3;
+        this.rightArm.rotation.z = t * 0.3;
+      }
     }
+    const opacity = ending.reducedMotion ? smooth(time / 0.8) : smooth((time - 1.95) / 0.45);
+    if (this.onEndingFrame) this.onEndingFrame(opacity);
+    if (time >= 2.65) this.finishWindowEnding();
+  }
+
+  finishWindowEnding() {
+    if (this.state !== 'WINDOW_ENDING') return;
+    this.state = 'GAME_OVER';
+    this.enabled = false;
+    this.clearMovement();
+    this.armsGroup.visible = this.bodyGroup.visible = false;
+    if (this.onEndingFrame) this.onEndingFrame(1);
+    if (this.onGameOver) this.onGameOver();
   }
 
   // =========================================================================
@@ -603,11 +652,13 @@ class FPSPlayer {
   // =========================================================================
   update(delta) {
     if (this.state === 'STANDING') {
-      this.updateMovement(delta);
-      this.checkInteraction();
-    } else if (this.state === 'SOFA_IN' || this.state === 'SOFA_OUT') {
-      this.updateSofaTransition(delta);
-    } else if (this.state === 'ENDING') {
+      if (this.enabled && !this.inputLocked) {
+        this.updateMovement(delta);
+        this.checkInteraction();
+      }
+    } else if (this.state === 'ACTIVITY') {
+      this.updateActivity(delta);
+    } else if (this.state === 'WINDOW_ENDING') {
       this.updateWindowEnding(delta);
     } else if (this.state === 'LYING_DOWN' || this.state === 'GETTING_UP') {
       this.updateBedTransition(delta);
@@ -695,16 +746,6 @@ class FPSPlayer {
       this.rightArm.position.y = -0.26 + idle;
       this.leftArm.position.z = -0.42;
       this.rightArm.position.z = -0.42;
-    }
-    // Un pequeño alcance acompaña los interruptores y objetos cotidianos.
-    if (this.reachTime > 0) {
-      this.reachTime = Math.max(0, this.reachTime - delta);
-      const reach = Math.sin((1 - this.reachTime / 0.65) * Math.PI);
-      this.rightArm.position.y += reach * 0.12;
-      this.rightArm.position.z -= reach * 0.18;
-      this.rightArm.rotation.x = reach * 0.45;
-    } else {
-      this.rightArm.rotation.x = 0;
     }
   }
 

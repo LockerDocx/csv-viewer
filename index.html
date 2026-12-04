@@ -677,48 +677,48 @@
       padding: 0 24px;
     }
 
-    /* Final alternativo: confirmación separada y fundido sin imágenes gráficas. */
-    #ending-confirm, #ending-screen {
+    #activity-status {
       position: absolute;
-      inset: 0;
-      z-index: 80;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(6, 10, 18, 0.9);
-      padding: 24px;
+      bottom: 155px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0d1520e8;
+      border: 1px solid var(--cyan);
+      border-radius: 8px;
+      padding: 12px 18px;
+      z-index: 26;
       text-align: center;
+      pointer-events: none;
     }
-    #ending-confirm .ending-card, #ending-screen .ending-card {
-      max-width: 480px;
-      padding: 28px;
-      border: 1px solid #64748b;
-      border-radius: 10px;
+    #activity-status progress { display: block; width: 100%; margin-top: 8px; accent-color: var(--cyan); }
+    .ending-dialog {
+      margin: auto;
+      width: min(480px, 92vw);
+      max-height: 90vh;
+      overflow: auto;
       background: #141e2e;
-      line-height: 1.6;
+      border: 1px solid #75849b;
+      border-radius: 12px;
+      color: #e2e8f0;
+      padding: 28px;
+      font: 14px/1.65 'IBM Plex Mono', monospace;
     }
-    .ending-card h2 { margin-bottom: 12px; }
-    .ending-card button {
-      margin: 18px 5px 0;
-      padding: 10px 16px;
-      background: #334155;
-      border: 1px solid #94a3b8;
-      border-radius: 5px;
+    .ending-dialog::backdrop { background: #030810c9; }
+    .ending-dialog h2 { font-size: 22px; margin-bottom: 12px; }
+    .ending-dialog label { display: block; margin: 16px 0; }
+    .ending-dialog button, #skip-ending {
+      font: inherit;
+      padding: 10px 15px;
+      margin: 8px 4px 0 0;
+      border: 1px solid #75849b;
+      border-radius: 6px;
+      background: #22344a;
       color: white;
       cursor: pointer;
-      font: inherit;
     }
-    #ending-fade {
-      position: absolute;
-      inset: 0;
-      z-index: 70;
-      pointer-events: none;
-      background: #080c13;
-      opacity: 0;
-      transition: opacity 2.4s ease-in 0.5s;
-    }
-    #ending-fade.active { opacity: 1; }
-
+    .ending-dialog button:focus-visible, #skip-ending:focus-visible { outline: 3px solid var(--cyan); }
+    #ending-fade { position: absolute; inset: 0; z-index: 110; background: black; opacity: 0; pointer-events: none; }
+    #skip-ending { position: absolute; bottom: 24px; right: 24px; z-index: 111; }
     .hidden {
       display: none !important;
     }
@@ -761,6 +761,25 @@
     <div id="world-clock">23:42 · Noche</div>
     <div id="carry-badge" class="hidden"></div>
 
+    <div id="activity-status" class="hidden">
+      <span id="activity-label" role="status"></span>
+      <progress id="activity-progress" max="1" value="0" aria-label="Progreso de la acción"></progress>
+    </div>
+    <div id="ending-fade" aria-hidden="true"></div>
+    <button id="skip-ending" class="hidden">Omitir animación</button>
+    <dialog id="window-confirm" class="ending-dialog" aria-labelledby="window-confirm-title" aria-describedby="window-confirm-desc">
+      <h2 id="window-confirm-title">¿Terminar la partida?</h2>
+      <p id="window-confirm-desc">Saltar por la ventana provoca una caída mortal y termina esta partida. Verás una caída breve y un fundido a negro, sin impacto, sangre ni heridas.</p>
+      <label><input type="checkbox" id="ending-reduced-motion"> Solo fundido, sin movimiento de cámara</label>
+      <button id="window-cancel" autofocus>Seguir en casa</button>
+      <button id="window-confirm-btn">Saltar y terminar</button>
+    </dialog>
+    <dialog id="game-over" class="ending-dialog" aria-labelledby="game-over-title" aria-describedby="game-over-desc">
+      <h2 id="game-over-title">Fin de la partida</h2>
+      <p id="game-over-desc">La caída ha sido mortal. Tu recorrido por la casa ha terminado.</p>
+      <button id="restart-btn" autofocus>Volver a empezar</button>
+    </dialog>
+
     <!-- Toast notifications for the house simulation -->
     <div id="hud-toast" class="hidden"></div>
 
@@ -787,23 +806,6 @@
     </div>
     <div id="affection-badge" class="hidden">💗 Cariño: 0</div>
     <div id="companion-fade"><div class="fade-caption">Un beso dulce en la mejilla 💗</div></div>
-
-    <div id="ending-fade" aria-hidden="true"></div>
-    <div id="ending-confirm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ending-confirm-title">
-      <div class="ending-card">
-        <h2 id="ending-confirm-title">Final alternativo</h2>
-        <p>Saltar por la ventana termina la partida con la muerte del personaje. La escena se muestra sin imágenes explícitas.</p>
-        <button id="ending-cancel">Seguir explorando</button>
-        <button id="ending-accept">Confirmar final</button>
-      </div>
-    </div>
-    <div id="ending-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
-      <div class="ending-card">
-        <h2 id="ending-title">Fin de la partida</h2>
-        <p>El personaje ha muerto. La casa queda en silencio.</p>
-        <button id="ending-restart">Volver a empezar</button>
-      </div>
-    </div>
 
     <!-- In-Game Controls HUD -->
     <div id="hud-controls">
