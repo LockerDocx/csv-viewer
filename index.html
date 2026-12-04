@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habitación 3D — Videojuego en Primera Persona</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --amber: #f5a623;
+      --amber-bright: #ffc457;
+      --cyan: #38d9a9;
+      --green-phosphor: #51cf66;
+      --bezel-beige: #d8cfbe;
+      --bezel-dark: #b8ac98;
+      --bezel-shadow: #595247;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0d1520;
+      font-family: 'IBM Plex Mono', monospace;
+      color: #e2e8f0;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* =========================================================================
+       HUD & RETICLE
+       ========================================================================= */
+    #hud-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease-out;
+    }
+
+    .reticle-dot {
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(0,0,0,0.8);
+      transition: all 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    .reticle-ring {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 50%;
+      transition: all 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    #hud-crosshair.active-target .reticle-dot {
+      background: var(--amber-bright);
+      transform: scale(1.4);
+      box-shadow: 0 0 10px var(--amber);
+    }
+
+    #hud-crosshair.active-target .reticle-ring {
+      width: 44px;
+      height: 44px;
+      border-color: var(--amber-bright);
+      border-width: 2px;
+      box-shadow: 0 0 12px rgba(245, 166, 35, 0.6);
+      animation: ring-pulse 1s infinite alternate ease-in-out;
+    }
+
+    @keyframes ring-pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      100% { transform: scale(1.15); opacity: 1; }
+    }
+
+    /* Sitting Interaction Prompt */
+    #sit-prompt {
+      position: absolute;
+      top: calc(50% + 40px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: rgba(13, 21, 32, 0.88);
+      border: 2px solid var(--amber);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7), 0 0 14px rgba(245, 166, 35, 0.4);
+      padding: 10px 22px;
+      border-radius: 6px;
+      animation: prompt-float 1.5s infinite alternate ease-in-out;
+    }
+
+    @keyframes prompt-float {
+      0% { transform: translate(-50%, 0); }
+      100% { transform: translate(-50%, -6px); }
+    }
+
+    .key-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--amber);
+      color: #111;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.3);
+      font-family: 'Silkscreen', monospace;
+    }
+
+    .prompt-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .prompt-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      letter-spacing: 0.3px;
+    }
+
+    /* HUD Controls helper */
+    #hud-controls {
+      position: absolute;
+      bottom: 18px;
+      right: 20px;
+      z-index: 20;
+      pointer-events: none;
+      background: rgba(10, 16, 24, 0.78);
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      gap: 14px;
+    }
+
+    #hud-controls span b {
+      color: var(--cyan);
+    }
+
+    #room-name {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      z-index: 20;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.82);
+      color: #e2e8f0;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    #world-clock {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.82);
+      color: #e2e8f0;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    #carry-badge {
+      position: absolute;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 14px;
+      border: 1px solid var(--amber);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.82);
+      color: var(--amber-bright);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    #hud-toast {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      padding: 10px 20px;
+      border: 1px solid var(--cyan);
+      border-radius: 6px;
+      background: rgba(13,21,32,0.92);
+      color: #e2f6f0;
+      font-size: 13px;
+      pointer-events: none;
+      transition: opacity 0.4s;
+      opacity: 1;
+      max-width: 70vw;
+      text-align: center;
+    }
+
+    #hud-toast.hidden { opacity: 0; }
+
+    #mute-btn {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      z-index: 30;
+      background: rgba(13, 21, 32, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 18px;
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    #mute-btn:hover {
+      background: rgba(245, 166, 35, 0.2);
+      border-color: var(--amber);
+    }
+
+    /* Resume look hint */
+    #resume-look-hint {
+      position: absolute;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(13, 21, 32, 0.88);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 6px;
+      font-size: 13px;
+      pointer-events: none;
+      animation: fade-pulse 1.2s infinite alternate;
+    }
+
+    @keyframes fade-pulse {
+      0% { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+
+    /* =========================================================================
+       START SCREEN OVERLAY
+       ========================================================================= */
+    #start-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, rgba(17, 24, 39, 0.94) 0%, rgba(8, 12, 19, 0.98) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .start-card {
+      background: #141e2e;
+      border: 2px solid #334155;
+      border-top-color: #475569;
+      border-bottom-color: #0f172a;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 20px rgba(56, 217, 169, 0.15);
+      border-radius: 10px;
+      max-width: 680px;
+      width: 100%;
+      padding: 36px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      text-align: center;
+    }
+
+    .start-badge {
+      align-self: center;
+      background: rgba(56, 217, 169, 0.15);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-family: 'Silkscreen', monospace;
+    }
+
+    .start-title {
+      font-family: 'Silkscreen', monospace;
+      font-size: 26px;
+      color: #f8fafc;
+      letter-spacing: 1px;
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
+    }
+
+    .start-desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #94a3b8;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      background: #0b111a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: left;
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .ctrl-key {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: var(--amber-bright);
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: 'Silkscreen', monospace;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    #start-btn {
+      background: linear-gradient(180deg, #38d9a9 0%, #209975 100%);
+      color: #05160e;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 15px 32px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(56, 217, 169, 0.4), inset 0 1px 0 rgba(255,255,255,0.4);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    #start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(56, 217, 169, 0.6);
+    }
+
+    #start-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* =========================================================================
+       PC SCREEN OVERLAY (CRT MONITOR VIEWPORT WITH HTML PROGRAM)
+       ========================================================================= */
+    #pc-screen-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(10, 16, 24, 0.95);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    #pc-screen-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* CRT Hardware Bezel Enclosure */
+    .crt-monitor-case {
+      position: relative;
+      width: 100%;
+      max-width: 1360px;
+      height: 94vh;
+      background: linear-gradient(150deg, var(--bezel-beige) 0%, var(--bezel-dark) 70%, var(--bezel-shadow) 100%);
+      border: 6px solid var(--bezel-shadow);
+      border-radius: 16px;
+      box-shadow:
+        inset 4px 4px 0 rgba(255,255,255,0.6),
+        inset -4px -4px 0 rgba(0,0,0,0.5),
+        0 24px 60px rgba(0, 0, 0, 0.85);
+      padding: 18px 22px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Top Retro Bezel Control Bar */
+    .crt-bezel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+    }
+
+    .crt-badge-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #382c20;
+      letter-spacing: 0.5px;
+    }
+
+    .crt-led-online {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green-phosphor);
+      box-shadow: 0 0 8px var(--green-phosphor);
+      display: inline-block;
+      animation: led-blink 2s infinite ease-in-out;
+    }
+
+    @keyframes led-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .stand-up-action {
+      background: linear-gradient(180deg, #e63946 0%, #ba202d 100%);
+      color: #fff;
+      font-family: 'Silkscreen', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 18px;
+      border: 2px solid #5a1117;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(230, 57, 70, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .stand-up-action:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(230, 57, 70, 0.6);
+    }
+
+    .stand-up-action:active {
+      transform: translateY(1px);
+    }
+
+    /* Screen Inner Bezel Glass Frame */
+    .crt-screen-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #000;
+      border: 4px solid #1a1612;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+    }
+
+    #pc-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #0d1520;
+    }
+
+    /* CRT Power-on Scanline flash */
+    #crt-turn-on-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 10;
+    }
+
+    #crt-turn-on-flash.flash-anim {
+      animation: crt-power-flash 0.55s ease-out forwards;
+    }
+
+    @keyframes crt-power-flash {
+      0% {
+        opacity: 1;
+        transform: scaleY(0.005) scaleX(1);
+        background: #51cf66;
+      }
+      40% {
+        opacity: 0.95;
+        transform: scaleY(0.02) scaleX(1);
+        background: #fff;
+      }
+      70% {
+        opacity: 0.6;
+        transform: scaleY(1) scaleX(1);
+      }
+      100% {
+        opacity: 0;
+        transform: scaleY(1) scaleX(1);
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+
+  <!-- Three.js Library with CDN Fallbacks -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas" tabindex="-1"></canvas>
+
+    <!-- First Person Crosshair / Reticle -->
+    <div id="hud-crosshair">
+      <div class="reticle-dot"></div>
+      <div class="reticle-ring"></div>
+    </div>
+
+    <!-- Interaction Prompt for Sitting at the PC -->
+    <div id="sit-prompt" class="hidden">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span class="key-badge">E</span>
+        <span class="prompt-text">Sentarse en el PC</span>
+      </div>
+      <span class="prompt-sub">Haz clic o pulsa [E] para sentarte a trabajar</span>
+    </div>
+
+    <div id="room-name" aria-live="polite">Dormitorio</div>
+    <div id="world-clock">23:42 · Noche</div>
+    <div id="carry-badge" class="hidden"></div>
+
+    <!-- Toast notifications for the house simulation -->
+    <div id="hud-toast" class="hidden"></div>
+
+    <!-- In-Game Controls HUD -->
+    <div id="hud-controls">
+      <span><b>[W, A, S, D]</b> Caminar</span>
+      <span><b>[Shift]</b> Correr</span>
+      <span><b>[Ratón]</b> Mirar</span>
+      <span><b>[E]</b> Interactuar</span>
+    </div>
+
+    <!-- Audio Mute Button -->
+    <button id="mute-btn" title="Activar/Silenciar sonido">🔊</button>
+
+    <!-- Resume Walking Hint -->
+    <div id="resume-look-hint" class="hidden">
+      Haz clic en la pantalla para volver a caminar con [W, A, S, D]
+    </div>
+
+    <!-- START / INSTRUCTIONS MODAL -->
+    <div id="start-screen">
+      <div class="start-card">
+        <span class="start-badge">🎮 Videojuego 3D en Primera Persona</span>
+        <h1 class="start-title">UNA CASA DE NOCHE</h1>
+        <p class="start-desc">
+          Explora tu casa en primera persona: sal del dormitorio hacia el salón, la cocina y el baño. Acércate y mira los objetos para interactuar: puedes tumbarte en la cama, abrir la ventana o sentarte ante el ordenador y utilizar su programa.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <span class="ctrl-key">W A S D</span>
+            <span>Moverse / Caminar</span>
+          </div>
+          <div class="control-item">
+            <span class="ctrl-key">RATÓN</span>
+            <span>Mirar en 360°</span>
+          </div>
+          <div class="control-item">
+            <span class="ctrl-key">SHIFT</span>
+            <span>Correr</span>
+          </div>
+          <div class="control-item">
+            <span class="ctrl-key">E / CLIC</span>
+            <span>Interactuar mirando un objeto</span>
+          </div>
+          <div class="control-item">
+            <span class="ctrl-key">ESC / Q</span>
+            <span>Levantarse de la silla o cama</span>
+          </div>
+          <div class="control-item">
+            <span class="ctrl-key">SONIDO</span>
+            <span>Efectos de audio sintetizados</span>
+          </div>
+        </div>
+
+        <button id="start-btn">ENTRAR EN CASA</button>
+      </div>
+    </div>
+
+    <!-- PC SCREEN OVERLAY (Full Interactive NostalgiaXML OS CRT Experience) -->
+    <div id="pc-screen-overlay" class="hidden">
+      <div class="crt-monitor-case">
+        <!-- Bezel Header Bar -->
+        <div class="crt-bezel-header">
+          <div class="crt-badge-title">
+            <span class="crt-led-online"></span>
+            <span>NOSTALGIA-TRON 17" MULTISCAN — C:\NOSTALGIA_OS\ANALIZADOR.EXE</span>
+          </div>
+
+          <button id="stand-up-btn" class="stand-up-action" title="Levantarse de la silla para caminar por la habitación">
+            <span>[ESC / Q] 🪑 LEVANTARSE DE LA SILLA</span>
+          </button>
+        </div>
+
+        <!-- Inner CRT Screen Viewport with Interactive Iframe -->
+        <div class="crt-screen-viewport">
+          <div id="crt-turn-on-flash"></div>
+          <iframe id="pc-iframe" src="nostalgiaxml_os_analizador_de_incidencias(1).html"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Scripts -->
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/house.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
