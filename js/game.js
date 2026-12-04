@@ -16,10 +16,6 @@ class RetroGame {
     this.startBtn = document.getElementById('start-btn');
     this.muteBtn = document.getElementById('mute-btn');
     this.roomName = document.getElementById('room-name');
-    this.worldClock = document.getElementById('world-clock');
-    this.carryBadge = document.getElementById('carry-badge');
-    this.toast = document.getElementById('hud-toast');
-    this.toastTimer = null;
 
     this.scene = null;
     this.camera = null;
@@ -86,9 +82,6 @@ class RetroGame {
 
     // 6. UI Handlers
     this.initUI();
-
-    // House simulation notifications (cooking, toilet, shower...).
-    window.retroNotify = (message) => this.showToast(message);
 
     // 7. Window Resize
     window.addEventListener('resize', () => this.onResize());
@@ -187,14 +180,6 @@ class RetroGame {
     }
   }
 
-  showToast(message) {
-    if (!message || !this.toast) return;
-    this.toast.textContent = message;
-    this.toast.classList.remove('hidden');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toast.classList.add('hidden'), 3400);
-  }
-
   onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -230,22 +215,7 @@ class RetroGame {
     }
 
     if (this.room) {
-      this.room.update(time, delta, this.player.position);
-      // Day/night clock and carrying badge.
-      const world = this.room.world;
-      if (world && this.worldClock) {
-        const label = `${world.clockString()} · ${world.phaseName()}`;
-        if (this.worldClock.textContent !== label) this.worldClock.textContent = label;
-      }
-      if (this.room.house && this.carryBadge) {
-        const carrying = this.room.house.sim.carrying;
-        const plate = this.room.house.sim.plate;
-        let text = '';
-        if (carrying) text = `Manos: ${carrying.name}${carrying.cooked ? ' (cocinado)' : ''}`;
-        if (plate.held) text = `${text ? text + ' · ' : ''}Plato${plate.content ? ` con ${plate.content}` : ' limpio'}`;
-        this.carryBadge.textContent = text;
-        this.carryBadge.classList.toggle('hidden', !text);
-      }
+      this.room.update(time);
     }
 
     // Render 3D Scene

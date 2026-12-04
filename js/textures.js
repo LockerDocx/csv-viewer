@@ -196,27 +196,6 @@ class TextureGenerator {
     return texture;
   }
 
-  // Facade of a distant building: dark walls with randomly lit windows.
-  static createFacadeTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#22262e';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 12; y < 248; y += 22) {
-      for (let x = 12; x < 244; x += 20) {
-        if (Math.random() > 0.42) {
-          ctx.fillStyle = Math.random() > 0.35 ? '#f0cf7a' : '#9fd3e8';
-          ctx.globalAlpha = 0.35 + Math.random() * 0.55;
-          ctx.fillRect(x, y, 10, 13);
-        }
-      }
-    }
-    ctx.globalAlpha = 1;
-    return new THREE.CanvasTexture(canvas);
-  }
-
   static createWindowTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 512;

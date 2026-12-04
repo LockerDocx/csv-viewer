@@ -30,28 +30,10 @@ class Geometry {
 }
 class Material { constructor(options = {}) { Object.assign(this, options); this.color = { setHex() {} }; } }
 class Mesh extends Object3D { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } }
-class Light extends Object3D {
-  constructor() {
-    super();
-    this.target = new Object3D();
-    this.shadow = { mapSize: { set() {} }, camera: {} };
-    this.color = { setHex() {} };
-  }
-}
-class Color {
-  constructor(hex) { this.r = this.g = this.b = 0; if (hex !== undefined) this.setHex(hex); }
-  setHex() { return this; }
-  copy() { return this; }
-  lerp() { return this; }
-}
-class Points extends Object3D {
-  constructor(geometry, material) { super(); this.geometry = geometry; this.material = material || {}; }
-}
-class BufferGeometry { setAttribute() {} }
-class Float32BufferAttribute { constructor(a) { this.array = a; } }
+class Light extends Object3D { constructor() { super(); this.target = new Object3D(); this.shadow = { mapSize: { set() {} }, camera: {} }; } }
 const THREE = {
   Vector3, Vector2: class { constructor(x, y) { this.x = x; this.y = y; } length() { return Math.hypot(this.x, this.y); } },
-  Group: Object3D, Mesh, Euler: class {}, Color, Points, BufferGeometry, Float32BufferAttribute, PointsMaterial: class {},
+  Group: Object3D, Mesh, Euler: class {},
   MathUtils: { lerp: (a, b, t) => a + (b - a) * t }, DoubleSide: 2
 };
 for (const name of ['Box', 'Plane', 'Cylinder', 'Sphere', 'Cone', 'Circle', 'Torus', 'Dodecahedron']) THREE[name + 'Geometry'] = Geometry;
@@ -60,12 +42,10 @@ for (const name of ['Point', 'Ambient', 'Directional']) THREE[name + 'Light'] = 
 const texture = {};
 const TextureGenerator = new Proxy({}, { get: (_, name) => name === 'createDynamicScreen' ? () => ({ texture, update() {} }) : () => texture });
 const events = { addEventListener() {} };
-const windowStub = { ...events, RetroAudio: new Proxy({}, { get: () => () => {} }), retroNotify: () => {} };
+const windowStub = { ...events, RetroAudio: new Proxy({}, { get: () => () => {} }) };
 const context = vm.createContext({ THREE, TextureGenerator, window: windowStub, document: events, performance: { now: () => 0 }, console, Math });
-for (const file of ['js/audio.js', 'js/world.js', 'js/house.js', 'js/room.js', 'js/player.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+for (const file of ['js/house.js', 'js/room.js', 'js/player.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
 const room = new windowStub.RoomBuilder(new Object3D()).build();
-const world = room.world;
-const house = room.house;
 const player = new windowStub.FPSPlayer(new Object3D(), events, room.colliders, room.chair, room.bed, room.interactions);
 player.enabled = true;
 
@@ -94,7 +74,6 @@ assert(player.hasLineOfSight(shower.position));
 // Each object must be reachable and selectable by looking at it from a reachable cell.
 for (const interaction of room.interactions) {
   const initialLabel = interaction.label();
-  assert(typeof initialLabel === 'string' && initialLabel.length > 0, 'interaction label must be a non-empty string');
   let found = false;
   for (const [x, z] of queue) {
     const dx = interaction.position.x - x * step, dz = interaction.position.z - z * step;
@@ -106,11 +85,9 @@ for (const interaction of room.interactions) {
   }
   assert(found, `${initialLabel} cannot be selected from a reachable position`);
   interaction.action();
-  assert.notEqual(interaction.label(), undefined, `${initialLabel} broke its label`);
-  if (!interaction.multiState) {
-    interaction.action();
-    assert.equal(interaction.label(), initialLabel);
-  }
+  assert.notEqual(interaction.label(), initialLabel, `${initialLabel} did not change state`);
+  interaction.action();
+  assert.equal(interaction.label(), initialLabel);
 }
 
 player.position.set(0.5, 1.7, 1.2);
@@ -147,91 +124,4 @@ for (let i = 0; i < 20; i++) player.update(0.1);
 assert.equal(player.state, 'STANDING');
 assert(closed);
 assert(!player.checkCollision(player.position.x, player.position.z));
-// ------------------------------------------------------------------ world ---
-// Day/night cycle advances and drives light/sky values.
-const startHours = world.hours;
-world.update(10, { x: 0, z: 0 });
-assert(world.hours !== startHours, 'the clock must advance');
-assert.equal(world.phaseName(), 'Noche', 'late evening is night');
-world.hours = 12; world.update(0.016, { x: 0, z: 0 });
-assert.equal(world.phaseName(), 'Día', 'noon is day');
-assert(world.lights.sun && world.lights.sun.intensity > 1, 'sun brightens at noon');
-assert.equal(world.clockString(), '12:00');
-world.hours = 23.6;
-
-// Street noise is much louder with the window open than closed.
-const audioLevels = [];
-windowStub.RetroAudio.setStreetLevel = (level) => audioLevels.push(level);
-world.setOpenWindow(true);
-world.update(0.016, { x: 0, z: 0 });
-world.setOpenWindow(false);
-world.update(0.016, { x: 0, z: 0 });
-assert(audioLevels.length >= 2);
-assert(audioLevels[audioLevels.length - 1] < audioLevels[0] / 3, 'closing the window must attenuate street noise');
-
-// Traffic moves along the avenue.
-const car = world.cars[0];
-const carZ = car.userData.z;
-world.update(0.5, { x: 0, z: 0 });
-assert.notEqual(car.userData.z, carZ, 'traffic must move');
-assert(car.userData.z > -34.001 && car.userData.z < 34.001, 'traffic stays on the road');
-
-// --------------------------------------------------------- house simulation --
-// Cooking flow: take raw chicken, fry it, serve it on a plate and eat it.
-const takeChicken = room.interactions.find(i => i.label() === 'Coger pollo de la nevera');
-takeChicken.action();
-assert.equal(house.sim.carrying.name, 'pollo');
-const fry = room.interactions.find(i => i.label() === 'Poner pollo a cocinar');
-assert(fry, 'the pan must accept raw food');
-fry.action();
-assert.equal(house.sim.pan.content, 'pollo');
-assert.equal(house.sim.carrying, null);
-for (let i = 0; i < 61; i++) house.update(0.1);           // 6.1 s of frying
-assert.equal(house.sim.pan.cooking, false, 'cooking finishes');
-const serve = room.interactions.find(i => i.label() === 'Sacar pollo de la sartén');
-serve.action();
-assert.equal(house.sim.carrying.cooked, true, 'food comes out cooked');
-const plateInteraction = room.interactions.find(i => i.label() === 'Servir comida en un plato y cogerlo');
-plateInteraction.action();          // picks up the plate and serves the food
-assert.equal(house.sim.plate.held, true);
-assert.equal(house.sim.plate.content, 'pollo cocinado');
-assert.equal(house.sim.carrying, null);
-const eat = room.interactions.find(i => i.label() === 'Comer pollo cocinado');
-eat.action();
-assert.equal(house.sim.plate.content, null, 'the food is eaten');
-
-// Toilet: lid, use (dirty chance), clean with the brush.
-const lid = room.interactions.find(i => i.label() === 'Levantar la tapa del retrete');
-lid.action();
-const useToilet = room.interactions.find(i => i.label() === 'Usar el retrete');
-const originalRandom = Math.random;
-Math.random = () => 0;               // force the "gets dirty" path (65% chance)
-useToilet.action();
-Math.random = originalRandom;
-assert.equal(house.sim.toilet.dirty, true, 'the toilet can get dirty after use');
-const clean = room.interactions.find(i => i.label() === 'Limpiar el retrete con el cepillo');
-clean.action();
-assert.equal(house.sim.toilet.dirty, false);
-lid.action();
-
-// Showering with the spray on toggles the simulation state.
-const showerToggle = room.interactions.find(i => i.label() === 'Abrir ducha');
-showerToggle.action();
-const showerUse = room.interactions.find(i => i.label() === 'Ducharse');
-showerUse.action();
-assert.equal(house.sim.showering, true);
-room.interactions.find(i => i.label() === 'Salir de la ducha').action();
-assert.equal(house.sim.showering, false);
-showerToggle.action();
-
-// TV: channels cycle while it is on.
-const tvPower = room.interactions.find(i => i.label() === 'Encender televisor');
-tvPower.action();
-assert.equal(house.sim.tv.on, true);
-const channelBefore = house.sim.tv.channel;
-room.interactions.find(i => i.multiState && i.label().startsWith('Cambiar canal')).action();
-assert.equal(house.sim.tv.channel, (channelBefore + 1) % house.channels.length, 'channels cycle');
-tvPower.action();
-
-console.log(`House smoke test passed: ${queue.length} reachable cells, ${room.interactions.length} interactions, bed and PC transitions.`);
-console.log(`World test passed: day/night cycle, attenuated street noise, moving traffic, cooking, toilet and shower simulation.`);
+console.log(`House smoke test passed: ${queue.length} reachable cells, ${room.interactions.length} toggles, bed and PC transitions.`);
